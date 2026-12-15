@@ -130,7 +130,7 @@ fun SettingsScreen(onBack: () -> Unit, onLeaderboard: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E0E12)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
                     Image(painterResource(R.drawable.ic_launcher_foreground), null, modifier = Modifier.size(64.dp))
                 }
                 Text("Unlit", style = T.rowTitle, color = T.p.fg, modifier = Modifier.weight(1f))
