@@ -72,7 +72,7 @@ fun TimelineScreen(
     Screen(title = "Timeline", onBack = onBack) {
         Text(Fmt.longDate(date), style = T.mono, color = T.p.muted)
         val sel = when (date) { today -> 0; today.minusDays(1) -> 1; else -> -1 }
-        Segmented(listOf(0 to "Today", 1 to "Yesterday", 2 to "Earlier"), sel) {
+        Segmented(listOf(0 to "Today", 1 to "Yesterday", 2 to "History"), sel) {
             when (it) {
                 0 -> date = today
                 1 -> date = today.minusDays(1)
