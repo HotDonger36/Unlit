@@ -1,151 +1,131 @@
 package com.unlit.app.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import com.unlit.app.TrackerApp
+import com.unlit.app.data.DayData
 import com.unlit.app.data.Days
 import com.unlit.app.data.Fmt
-import com.unlit.app.ui.components.Card
+import com.unlit.app.data.NightReport
 import com.unlit.app.ui.components.DayStrip
+import com.unlit.app.ui.components.Expander
 import com.unlit.app.ui.components.HourAxis
+import com.unlit.app.ui.components.IconBtn
 import com.unlit.app.ui.components.Legend
 import com.unlit.app.ui.components.Loading
+import com.unlit.app.ui.components.Metrics
 import com.unlit.app.ui.components.Screen
-import com.unlit.app.ui.components.StatCard
-import com.unlit.app.ui.components.StatRow
+import com.unlit.app.ui.components.Section
+import com.unlit.app.ui.components.ValueRow
 import com.unlit.app.ui.components.rememberLoad
 import com.unlit.app.ui.theme.T
+import com.unlit.app.ui.theme.UI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private class TodayData(
-    val day: com.unlit.app.data.DayData,
+    val day: DayData,
     val usual: Double?,
     val firstApp: String?,
     val battUsed: Double,
     val hasBattery: Boolean,
+    val batteryNow: Int?,
+    val night: NightReport,
+    val weekAvg: Long?,
 )
 
 @Composable
-fun TodayScreen(refresh: Int, onSettings: () -> Unit, onTimeline: () -> Unit) {
+fun TodayScreen(
+    refresh: Int,
+    onSettings: () -> Unit,
+    onTimeline: () -> Unit,
+    onNight: () -> Unit,
+    onInsights: () -> Unit,
+    onHistory: () -> Unit,
+    onBattery: () -> Unit,
+) {
     val repo = TrackerApp.instance.repo
     val today = Days.today()
     val data = rememberLoad(refresh, today) {
         val day = repo.day(today)
         val track = repo.battery(day.dayStart, day.end)
         val first = day.sessions.firstOrNull { it.start - day.dayStart >= 4 * 3_600_000L } ?: day.sessions.firstOrNull()
+        val week = repo.days(today.minusDays(7), today.minusDays(1)).filter { it.sessions.isNotEmpty() }
         TodayData(
             day = day,
             usual = repo.usualPickupsByNow(),
             firstApp = first?.let { repo.firstApp(it) }?.let { repo.reader.label(it) },
             battUsed = day.sessions.sumOf { track.drop(it.start, it.end) },
             hasBattery = !track.isEmpty,
+            batteryNow = repo.db.lastBattery()?.level,
+            night = repo.night(today),
+            weekAvg = if (week.isEmpty()) null else week.sumOf { it.phoneMs } / week.size,
         )
     }
-    Screen(
-        title = "Today",
-        overline = Fmt.longDate(today),
-        action = {
-            IconButton(onClick = onSettings) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = T.p.text2)
-            }
-        },
-    ) {
+    Screen(actions = { IconBtn(UI.Sliders, "Settings", onSettings) }) {
+        Text(Fmt.longDate(today), style = T.mono, color = T.p.muted)
         if (data == null) { Loading(); return@Screen }
         val day = data.day
 
-        // Ring: share of the day so far spent away.
-        Card(onClick = onTimeline) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                AwayRing(day.awayMs.toFloat() / maxOf(1L, day.elapsedMs))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Away from phone", style = T.small, color = T.p.muted)
-                    Text(Fmt.dur(day.awayMs), style = T.big, color = T.p.away)
-                    Text("of ${Fmt.dur(day.elapsedMs)} so far", style = T.small, color = T.p.text2)
-                }
-            }
+        // The one number that matters.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(Fmt.dur(day.awayMs), style = T.hero, color = T.p.away)
+            Text("away from your phone today", style = T.row, color = T.p.muted)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DayStrip(day.sessions, day.dayStart, Days.end(today), day.end)
-            HourAxis(listOf("00", "06", "12", "18", "24"))
-            Legend("Away" to T.p.away, "On phone" to T.p.accent)
+            HourAxis()
         }
+        Metrics(
+            Triple(Fmt.dur(day.phoneMs), "on phone", null),
+            Triple(day.pickups.toString(), "pickups", null),
+            Triple("${(day.awayMs * 100 / maxOf(1L, day.elapsedMs))}%", "of the day away", null),
+        )
 
-        val first = day.sessions.firstOrNull { it.start - day.dayStart >= 4 * 3_600_000L } ?: day.sessions.firstOrNull()
-        val longest = day.gaps().maxByOrNull { it.ms }
-        StatRow {
-            val usual = data.usual
-            val diff = if (usual != null) (usual - day.pickups).roundToInt() else 0
-            StatCard(
-                "Pickups", day.pickups.toString(),
-                when {
-                    usual == null -> "Learning your usual"
-                    diff > 0 -> "$diff fewer than usual"
-                    diff < 0 -> "${abs(diff)} more than usual"
-                    else -> "About as usual"
-                },
-                Modifier.weight(1f),
-            )
-            StatCard(
-                "Longest away", longest?.let { Fmt.dur(it.ms) } ?: "-",
-                longest?.let { Fmt.time(it.start) + " to " + if (it.ongoing) "now" else Fmt.time(it.end) },
-                Modifier.weight(1f),
-            )
-        }
-        StatRow {
-            StatCard(
-                "First pickup", first?.let { Fmt.time(it.start) } ?: "-",
-                data.firstApp?.let { "Opened $it" }, Modifier.weight(1f),
-            )
-            StatCard(
-                "On phone", Fmt.dur(day.phoneMs),
-                if (data.hasBattery) "Battery used ${Fmt.pct(data.battUsed)}" else "Battery data builds up over the day",
-                Modifier.weight(1f), valueColor = T.p.accent,
-            )
-        }
-
-        // How long you were away before picking the phone up just now.
-        val gaps = day.gaps().filter { !it.ongoing }
-        val lastGap = gaps.lastOrNull()
-        if (lastGap != null && day.sessions.lastOrNull()?.ongoing == true) {
-            Card {
-                Text("Away for ${Fmt.dur(lastGap.ms)}", style = T.h2, color = T.p.away)
-                Text(
-                    "Put down at ${Fmt.time(lastGap.start)}, picked up at ${Fmt.time(lastGap.end)}.",
-                    style = T.small, color = T.p.text2,
+        Expander {
+            val first = day.sessions.firstOrNull { it.start - day.dayStart >= 4 * 3_600_000L } ?: day.sessions.firstOrNull()
+            val longest = day.gaps().maxByOrNull { it.ms }
+            val lastGap = day.gaps().lastOrNull { !it.ongoing }
+            Column {
+                val usual = data.usual
+                val diff = if (usual != null) (usual - day.pickups).roundToInt() else null
+                ValueRow(
+                    "Pickups", day.pickups.toString(),
+                    when {
+                        diff == null -> "Learning what's usual for you"
+                        diff > 0 -> "$diff fewer than usual by now"
+                        diff < 0 -> "${abs(diff)} more than usual by now"
+                        else -> "About usual for this time"
+                    },
+                )
+                ValueRow(
+                    "Longest away", longest?.let { Fmt.dur(it.ms) } ?: "-",
+                    longest?.let { Fmt.time(it.start) + " to " + if (it.ongoing) "now" else Fmt.time(it.end) },
+                )
+                ValueRow("First pickup", first?.let { Fmt.time(it.start) } ?: "-", data.firstApp?.let { "Opened $it" })
+                if (lastGap != null && day.sessions.lastOrNull()?.ongoing == true) {
+                    ValueRow("Before this pickup", Fmt.dur(lastGap.ms), "Away from ${Fmt.time(lastGap.start)} to ${Fmt.time(lastGap.end)}")
+                }
+                ValueRow(
+                    "Battery used on phone", if (data.hasBattery) Fmt.pct(data.battUsed) else "-",
+                    if (data.hasBattery) "Estimated" else "Builds up over the day",
                 )
             }
+            Row(verticalAlignment = Alignment.CenterVertically) { Legend("Away" to T.p.away, "On phone" to T.p.phone) }
         }
-    }
-}
 
-@Composable
-private fun AwayRing(share: Float) {
-    val away = T.p.away
-    val on = T.p.accent
-    Box(contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(92.dp)) {
-            val stroke = 12.dp.toPx()
-            val inset = stroke / 2
-            val sz = Size(size.width - stroke, size.height - stroke)
-            drawArc(on, -90f, 360f, false, Offset(inset, inset), sz, style = Stroke(stroke))
-            drawArc(away, -90f, 360f * share.coerceIn(0f, 1f), false, Offset(inset, inset), sz, style = Stroke(stroke, cap = StrokeCap.Round))
+        Section("More") {
+            ValueRow("Timeline", "", "Every pickup and put-down", onClick = onTimeline)
+            ValueRow("Night report", data.night.freeNight?.let { Fmt.dur(it.ms) } ?: "-", "Phone-free last night", valueColor = T.p.away, onClick = onNight)
+            ValueRow("This week", data.weekAvg?.let { Fmt.dur(it) } ?: "-", "Average on phone a day", onClick = onInsights)
+            ValueRow("History", "", "Day by day", onClick = onHistory)
+            ValueRow("Battery", data.batteryNow?.let { "$it%" } ?: "-", "Level through the day", onClick = onBattery)
         }
-        Text("${(share * 100).roundToInt()}%", style = T.h2, color = T.p.text)
     }
 }

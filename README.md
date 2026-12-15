@@ -60,4 +60,4 @@ app/src/main/java/com/unlit/app/
 backend/       Supabase table for the leaderboard
 ```
 
-Fonts: Space Grotesk and Inter, both under the SIL Open Font License (see `licenses/`).
+Fonts: Geist and Geist Mono (as in Unutma), under the SIL Open Font License (see `licenses/`).

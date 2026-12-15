@@ -7,23 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
 
-data class AccentOption(val name: String, val argb: Long)
-data class BackgroundOption(val name: String, val bg: Long, val card: Long, val cardHigh: Long)
+enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("System") }
 
-val ACCENTS = listOf(
-    AccentOption("Orange", 0xFFF29B5B),
-    AccentOption("Pink", 0xFFEF7AA5),
-    AccentOption("Yellow", 0xFFF2C94C),
-    AccentOption("Purple", 0xFFB49CFF),
-    AccentOption("Blue", 0xFF7AB8FF),
-)
+enum class TextSize(val label: String, val scale: Float) {
+    SMALL("Small", 0.9f), MEDIUM("Medium", 1f), LARGE("Large", 1.15f)
+}
 
-val BACKGROUNDS = listOf(
-    BackgroundOption("Midnight", 0xFF0D1117, 0xFF161B22, 0xFF1C232C),
-    BackgroundOption("True black", 0xFF000000, 0xFF111214, 0xFF1A1B1E),
-    BackgroundOption("Navy", 0xFF0B1324, 0xFF131D33, 0xFF1A2640),
-    BackgroundOption("Graphite", 0xFF18191C, 0xFF222327, 0xFF2B2D32),
-)
+private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
+    try { if (name == null) fallback else enumValueOf<E>(name) } catch (_: Exception) { fallback }
 
 /**
  * Settings, kept in SharedPreferences and mirrored in Compose state so the
@@ -33,9 +24,11 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    var accent by mutableStateOf(sp.getString("accent", "Orange") ?: "Orange")
+    var accent by mutableStateOf(sp.getString("accent_key", "PURPLE") ?: "PURPLE")
         private set
-    var background by mutableStateOf(sp.getString("background", "Midnight") ?: "Midnight")
+    var themeMode by mutableStateOf(enumOr(sp.getString("theme_mode", null), ThemeMode.DARK))
+        private set
+    var textSize by mutableStateOf(enumOr(sp.getString("text_size", null), TextSize.MEDIUM))
         private set
     var nightReport by mutableStateOf(sp.getBoolean("nightReport", true))
         private set
@@ -63,12 +56,9 @@ class Prefs(context: Context) {
         get() = sp.getLong("lbLastUpload", 0)
         set(v) = sp.edit().putLong("lbLastUpload", v).apply()
 
-    val accentOption: AccentOption get() = ACCENTS.firstOrNull { it.name == accent } ?: ACCENTS[0]
-    val backgroundOption: BackgroundOption
-        get() = BACKGROUNDS.firstOrNull { it.name == background } ?: BACKGROUNDS[0]
-
-    fun updateAccent(name: String) { accent = name; sp.edit().putString("accent", name).apply() }
-    fun updateBackground(name: String) { background = name; sp.edit().putString("background", name).apply() }
+    fun updateAccent(key: String) { accent = key; sp.edit().putString("accent_key", key).apply() }
+    fun updateThemeMode(m: ThemeMode) { themeMode = m; sp.edit().putString("theme_mode", m.name).apply() }
+    fun updateTextSize(t: TextSize) { textSize = t; sp.edit().putString("text_size", t.name).apply() }
     fun updateNightReport(on: Boolean) { nightReport = on; sp.edit().putBoolean("nightReport", on).apply() }
     fun updateNightReportMinutes(m: Int) { nightReportMinutes = m; sp.edit().putInt("nightReportMinutes", m).apply() }
     fun updatePreciseBattery(on: Boolean) { preciseBattery = on; sp.edit().putBoolean("preciseBattery", on).apply() }

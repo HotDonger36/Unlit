@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,18 +22,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.unlit.app.TrackerApp
 import com.unlit.app.data.Days
 import com.unlit.app.data.Fmt
-import com.unlit.app.ui.components.Card
-import com.unlit.app.ui.components.Chips
 import com.unlit.app.ui.components.DayStrip
+import com.unlit.app.ui.components.Expander
+import com.unlit.app.ui.components.HDivider
 import com.unlit.app.ui.components.HourAxis
 import com.unlit.app.ui.components.Loading
+import com.unlit.app.ui.components.Note
 import com.unlit.app.ui.components.Screen
-import com.unlit.app.ui.components.rememberLoad
+import com.unlit.app.ui.components.Segmented
+import com.unlit.app.ui.components.TextButtonU
 import com.unlit.app.ui.theme.T
+import com.unlit.app.ui.components.rememberLoad
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -58,8 +63,8 @@ fun HistoryScreen(refresh: Int, onBack: () -> Unit, onOpenDay: (LocalDate) -> Un
         onPick = { a, b -> custom = a to b; mode = 2; picking = false },
     )
 
-    Screen(title = "History", overline = "Time on phone", onBack = onBack) {
-        Chips(listOf("7 days", "30 days", "Custom"), mode) {
+    Screen(title = "History", onBack = onBack) {
+        Segmented(listOf(0 to "7 days", 1 to "30 days", 2 to "Custom"), mode) {
             if (it == 2) picking = true else mode = it
         }
         if (data == null) { Loading(); return@Screen }
@@ -69,58 +74,62 @@ fun HistoryScreen(refresh: Int, onBack: () -> Unit, onOpenDay: (LocalDate) -> Un
         val avg = if (withData.isEmpty()) 0L else withData.sumOf { it.phoneMs } / withData.size
         val prevAvg = if (prevData.size >= 2) prevData.sumOf { it.phoneMs } / prevData.size else null
 
-        Card {
-            Text("Daily average, ${Fmt.range(from, to)}", style = T.small, color = T.p.muted)
-            Text(Fmt.dur(avg), style = T.big, color = T.p.accent)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(Fmt.dur(avg), style = T.hero, color = T.p.fg)
+            Text("on your phone a day, ${Fmt.range(from, to)}", style = T.row, color = T.p.muted)
             if (prevAvg != null) {
                 val d = avg - prevAvg
                 Text(
                     if (abs(d) < 60_000) "Same as the period before"
                     else "${Fmt.dur(abs(d))} ${if (d < 0) "less" else "more"} than the period before",
-                    style = T.small, color = if (d <= 0) T.p.away else T.p.text2,
+                    style = T.mono, color = if (d <= 0) T.p.away else T.p.muted,
                 )
             }
-            Bars(days.map { it.phoneMs }, days.map { Fmt.weekday(Days.of(it.dayStart)).take(if (days.size > 10) 1 else 3) })
         }
+        Bars(days.map { it.phoneMs }, days.map { Fmt.weekday(Days.of(it.dayStart)).take(if (days.size > 10) 1 else 3) })
 
-        Text("When you were on the phone", style = T.h2, color = T.p.text)
-        Card {
-            days.reversed().forEach { d ->
-                val date = Days.of(d.dayStart)
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpenDay(date) }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(Fmt.weekdayNum(date), style = T.small, color = T.p.text2, modifier = Modifier.width(52.dp))
-                    DayStrip(d.sessions, d.dayStart, Days.end(date), d.end, Modifier.weight(1f), height = 14.dp, showAway = false)
-                    Text(if (d.sessions.isEmpty()) "-" else Fmt.dur(d.phoneMs), style = T.tiny, color = T.p.muted, modifier = Modifier.width(48.dp))
+        Expander("When you were on the phone") {
+            Column {
+                days.reversed().forEach { d ->
+                    val date = Days.of(d.dayStart)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenDay(date) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(Fmt.weekdayNum(date), style = T.mono, color = T.p.muted, modifier = Modifier.width(48.dp))
+                        DayStrip(d.sessions, d.dayStart, Days.end(date), d.end, Modifier.weight(1f), height = 10.dp, showAway = false)
+                        Text(if (d.sessions.isEmpty()) "-" else Fmt.dur(d.phoneMs), style = T.monoSmall, color = T.p.muted, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
+                    }
+                    HDivider()
                 }
+                Row(Modifier.padding(start = 58.dp, end = 62.dp, top = 6.dp)) { HourAxis() }
             }
-            Row(Modifier.padding(start = 62.dp, end = 58.dp)) { HourAxis() }
-            Text("Tap a day to open its timeline. Android keeps detailed usage for about a week; days the app has seen are kept here.", style = T.tiny, color = T.p.muted)
+            Note("Tap a day to open its timeline. Android keeps detailed usage for about a week; days Unlit has seen are kept here.")
         }
     }
 }
 
 @Composable
 private fun Bars(values: List<Long>, labels: List<String>) {
-    val accent = T.p.accent
-    val bg = T.p.cardHigh
+    val fg = T.p.fg
+    val bg = T.p.track
     val maxV = (values.maxOrNull() ?: 0L).coerceAtLeast(3_600_000L)
-    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-        val n = values.size
-        val slot = size.width / n
-        val bw = slot * 0.6f
-        values.forEachIndexed { i, v ->
-            val h = size.height * v / maxV
-            val x = i * slot + (slot - bw) / 2
-            drawRoundRect(bg, Offset(x, 0f), Size(bw, size.height), CornerRadius(bw / 4))
-            drawRoundRect(accent, Offset(x, size.height - h), Size(bw, h), CornerRadius(bw / 4))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+            val n = values.size
+            val slot = size.width / n
+            val bw = (slot * 0.45f).coerceAtMost(14.dp.toPx())
+            values.forEachIndexed { i, v ->
+                val h = size.height * v / maxV
+                val x = i * slot + (slot - bw) / 2
+                drawRoundRect(bg.copy(alpha = 0.5f), Offset(x, 0f), Size(bw, size.height), CornerRadius(bw / 2))
+                drawRoundRect(if (i == n - 1) fg else fg.copy(alpha = 0.6f), Offset(x, size.height - h), Size(bw, h), CornerRadius(bw / 2))
+            }
         }
-    }
-    Row(Modifier.fillMaxWidth()) {
-        labels.forEach { Text(it, style = T.tiny, color = T.p.muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEach { Text(it, style = T.monoSmall, color = T.p.faint, modifier = Modifier.weight(1f), textAlign = TextAlign.Center) }
+        }
     }
 }
 
@@ -130,19 +139,20 @@ fun RangePickerDialog(onDismiss: () -> Unit, onPick: (LocalDate, LocalDate) -> U
     val state = androidx.compose.material3.rememberDateRangePickerState()
     androidx.compose.material3.DatePickerDialog(
         onDismissRequest = onDismiss,
+        colors = DatePickerDefaults.colors(containerColor = T.p.menuBg),
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = {
+            TextButtonU("Show", {
                 val a = state.selectedStartDateMillis
                 val b = state.selectedEndDateMillis ?: a
                 if (a != null && b != null) {
-                    // The picker gives UTC midnight; convert to local dates.
+                    // The picker gives UTC midnight; turn it into plain dates.
                     val da = java.time.Instant.ofEpochMilli(a).atZone(java.time.ZoneOffset.UTC).toLocalDate()
                     val db = java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneOffset.UTC).toLocalDate()
                     onPick(minOf(da, db), minOf(maxOf(da, db), Days.today()))
                 } else onDismiss()
-            }) { Text("Show") }
+            })
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButtonU("Cancel", onDismiss, color = T.p.muted) },
     ) {
         androidx.compose.material3.DateRangePicker(state = state, modifier = Modifier.weight(1f))
     }

@@ -1,7 +1,6 @@
 package com.unlit.app.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -11,9 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,11 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -37,12 +31,14 @@ import com.unlit.app.data.DayData
 import com.unlit.app.data.Days
 import com.unlit.app.data.Fmt
 import com.unlit.app.data.Session
-import com.unlit.app.ui.components.Card
-import com.unlit.app.ui.components.Chips
-import com.unlit.app.ui.components.Dot
 import com.unlit.app.ui.components.HourAxis
+import com.unlit.app.ui.components.ListRow
 import com.unlit.app.ui.components.Loading
+import com.unlit.app.ui.components.Metrics
 import com.unlit.app.ui.components.Screen
+import com.unlit.app.ui.components.Section
+import com.unlit.app.ui.components.Segmented
+import com.unlit.app.ui.components.TextButtonU
 import com.unlit.app.ui.components.rememberLoad
 import com.unlit.app.ui.theme.T
 import java.time.LocalDate
@@ -73,9 +69,10 @@ fun TimelineScreen(
     var range by remember(date) { mutableStateOf<Pair<Float, Float>?>(null) }
     val haptics = LocalHapticFeedback.current
 
-    Screen(title = "Timeline", overline = Fmt.longDate(date), onBack = onBack) {
+    Screen(title = "Timeline", onBack = onBack) {
+        Text(Fmt.longDate(date), style = T.mono, color = T.p.muted)
         val sel = when (date) { today -> 0; today.minusDays(1) -> 1; else -> -1 }
-        Chips(listOf("Today", "Yesterday", "History"), sel) {
+        Segmented(listOf(0 to "Today", 1 to "Yesterday", 2 to "Earlier"), sel) {
             when (it) {
                 0 -> date = today
                 1 -> date = today.minusDays(1)
@@ -87,36 +84,33 @@ fun TimelineScreen(
         val maxHour = if (day.isToday) Days.hourOf(date, day.end) else 24f
         fun msAt(h: Float) = day.dayStart + (h * HOUR).toLong()
 
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    range?.let { "${Fmt.time(msAt(it.first))} to ${Fmt.time(msAt(it.second))} · drag the bars" }
-                        ?: "Drag to inspect · hold to select a period",
-                    style = T.small, color = T.p.muted, modifier = Modifier.weight(1f),
-                )
-                if (range != null) {
-                    Text(
-                        "Clear", style = T.label, color = T.p.accent,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { range = null }
-                            .heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 12.dp),
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // What's under your finger, or the selected period.
+            Box(Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                val c = cursor
+                val r = range
+                when {
+                    r != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${Fmt.time(msAt(r.first))} to ${Fmt.time(msAt(r.second))}", style = T.number, color = T.p.fg)
+                            Text("Drag the bars to change the period", style = T.rowSub, color = T.p.muted)
+                        }
+                        TextButtonU("Clear", { range = null })
+                    }
+                    c != null -> Tooltip(data, msAt(c))
+                    else -> Text("Drag along the bar to see any moment.\nHold still to pick a period.", style = T.rowSub, color = T.p.muted)
                 }
             }
 
-            // Tooltip for the scrub cursor.
-            val c = cursor
-            Box(Modifier.fillMaxWidth().heightIn(min = 76.dp)) {
-                if (c != null && range == null) Tooltip(data, msAt(c))
-            }
-
-            val accent = T.p.accent
             val away = T.p.away
-            val empty = T.p.cardHigh
-            val text = T.p.text
+            val phone = T.p.phone
+            val empty = T.p.track
+            val handleColor = T.p.fg
+            val bg = T.p.bg
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(56.dp)
                     .pointerInput(date, maxHour) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
@@ -188,71 +182,51 @@ fun TimelineScreen(
                 val nowX = maxHour / 24f * w
                 val r6 = CornerRadius(6.dp.toPx())
                 drawRoundRect(empty, Offset(0f, barTop), Size(w, barH), r6)
-                drawRect(away.copy(alpha = 0.85f), Offset(0f, barTop), Size(nowX, barH))
+                drawRect(away, Offset(0f, barTop), Size(nowX, barH))
                 for (s in day.sessions) {
                     val a = Days.hourOf(date, s.start) / 24f * w
                     val b = Days.hourOf(date, s.end) / 24f * w
-                    drawRect(accent, Offset(a, barTop), Size(max(b - a, 2f), barH))
+                    drawRect(phone, Offset(a, barTop), Size(max(b - a, 2f), barH))
                 }
                 val rr = range
                 if (rr != null) {
                     val a = rr.first / 24f * w
                     val b = rr.second / 24f * w
-                    val shade = Color.Black.copy(alpha = 0.55f)
+                    val shade = bg.copy(alpha = 0.7f)
                     drawRect(shade, Offset(0f, barTop), Size(a, barH))
                     drawRect(shade, Offset(b, barTop), Size(w - b, barH))
                     for (x in listOf(a, b)) {
-                        drawRoundRect(text, Offset(x - 3.dp.toPx(), 0f), Size(6.dp.toPx(), size.height), CornerRadius(3.dp.toPx()))
+                        drawRoundRect(handleColor, Offset(x - 2.dp.toPx(), 0f), Size(4.dp.toPx(), size.height), CornerRadius(2.dp.toPx()))
                     }
                 }
                 val cc = cursor
                 if (cc != null && rr == null) {
                     val x = cc / 24f * w
-                    drawRoundRect(text, Offset(x - 1.5.dp.toPx(), 2.dp.toPx()), Size(3.dp.toPx(), size.height - 4.dp.toPx()), CornerRadius(2f))
+                    drawRoundRect(handleColor, Offset(x - 1.dp.toPx(), 2.dp.toPx()), Size(2.dp.toPx(), size.height - 4.dp.toPx()), CornerRadius(2f))
                 }
             }
             HourAxis()
         }
 
-        // Summary of the whole day, or of the selected period.
+        // Totals for the whole day, or the selected period.
         val a = range?.let { msAt(it.first) } ?: day.dayStart
         val b = range?.let { msAt(it.second) } ?: day.end
         var on = 0L
         for (s in day.sessions) on += max(0L, minOf(s.end, b) - maxOf(s.start, a))
         val awayMs = max(0L, (b - a) - on)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Summary("On phone", Fmt.dur(on), T.p.accent, Modifier.weight(1f))
-            Summary("Away", Fmt.dur(awayMs), T.p.away, Modifier.weight(1f))
-            Summary("Battery", if (data.track.isEmpty) "-" else Fmt.pct(data.track.drop(a, b)), T.p.text, Modifier.weight(1f))
-        }
+        Metrics(
+            Triple(Fmt.dur(awayMs), "away", T.p.away),
+            Triple(Fmt.dur(on), "on phone", null),
+            Triple(if (data.track.isEmpty) "-" else Fmt.pct(data.track.drop(a, b)), "battery", null),
+        )
 
-        Row {
-            Text(if (range != null) "In this period" else if (day.isToday) "All of today" else "All day", style = T.h2, color = T.p.text, modifier = Modifier.weight(1f))
-            Text("Time · battery", style = T.small, color = T.p.muted)
-        }
-        Card {
+        Section(if (range != null) "In this period" else if (day.isToday) "All of today" else "All day", "time · battery") {
             val rows = blocks(data, a, b)
-            if (rows.isEmpty()) Text("Nothing recorded here yet.", style = T.small, color = T.p.muted)
+            if (rows.isEmpty()) ListRow(null, "Nothing recorded here yet", null, null)
             rows.forEach { row ->
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                    Text(row.time, style = T.label, color = T.p.muted, modifier = Modifier.width(44.dp))
-                    Box(Modifier.padding(top = 5.dp)) { Dot(if (row.on) T.p.accent else T.p.away) }
-                    Column(Modifier.weight(1f)) {
-                        Text(row.title, style = T.label, color = T.p.text)
-                        if (row.sub.isNotBlank()) Text(row.sub, style = T.small, color = T.p.muted)
-                    }
-                    Text(row.batt, style = T.label, color = T.p.text2)
-                }
+                ListRow(row.time, row.title, row.sub, row.batt.ifBlank { null }, dot = if (row.on) T.p.phone else T.p.away)
             }
         }
-    }
-}
-
-@Composable
-private fun Summary(label: String, value: String, color: Color, modifier: Modifier) {
-    Card(modifier) {
-        Text(label, style = T.small, color = T.p.muted)
-        Text(value, style = T.h2, color = color)
     }
 }
 
@@ -260,31 +234,24 @@ private fun Summary(label: String, value: String, color: Color, modifier: Modifi
 private fun Tooltip(data: TimelineData, t: Long) {
     val day = data.day
     val s = day.sessions.firstOrNull { t >= it.start && t <= it.end }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (s != null) {
             val app = s.apps.firstOrNull { t >= it.start && t < it.end }
             val name = app?.let { data.labels[it.pkg] } ?: "Phone unlocked"
             val inApp = app?.let { a -> s.apps.filter { it.pkg == a.pkg }.sumOf { it.ms } } ?: 0L
-            Text("$name  ${Fmt.time(t)}", style = T.h2, color = T.p.accent)
-            Text("Session ${Fmt.time(s.start)} to ${if (s.ongoing) "now" else Fmt.time(s.end)}, ${Fmt.dur(s.ms)}", style = T.small, color = T.p.text2)
+            Text("${Fmt.time(t)}  $name", style = T.number, color = T.p.fg)
+            Text("Picked up ${Fmt.time(s.start)}, ${if (s.ongoing) "still on" else "put down " + Fmt.time(s.end)} · ${Fmt.dur(s.ms)}", style = T.rowSub, color = T.p.muted)
             if (app != null) {
                 val batt = if (data.track.isEmpty) "" else " · " + Fmt.pct(s.apps.filter { it.pkg == app.pkg }.sumOf { data.track.drop(it.start, it.end) }) + " battery"
-                Text("${Fmt.dur(inApp)} in $name$batt", style = T.small, color = T.p.muted)
+                Text("${Fmt.dur(inApp)} in $name$batt", style = T.rowSub, color = T.p.muted)
             }
         } else {
             val g = day.gaps().firstOrNull { t >= it.start && t <= it.end }
-            Text("Away  ${Fmt.time(t)}", style = T.h2, color = T.p.away)
+            Text("${Fmt.time(t)}  Away", style = T.number, color = T.p.away)
             if (g != null) {
-                Text(
-                    "Put down ${Fmt.time(g.start)}, picked up ${if (g.ongoing) "not yet" else Fmt.time(g.end)}",
-                    style = T.small, color = T.p.text2,
-                )
+                Text("Put down ${Fmt.time(g.start)}, ${if (g.ongoing) "not picked up yet" else "picked up " + Fmt.time(g.end)}", style = T.rowSub, color = T.p.muted)
                 val batt = if (data.track.isEmpty) "" else " · " + Fmt.pct(data.track.drop(g.start, g.end)) + " battery"
-                Text("${Fmt.dur(g.ms)} away$batt", style = T.small, color = T.p.muted)
+                Text("${Fmt.dur(g.ms)} away$batt", style = T.rowSub, color = T.p.muted)
             }
         }
     }
