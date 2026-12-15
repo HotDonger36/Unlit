@@ -51,7 +51,20 @@ jobs:
             echo "::error::The KEYSTORE_BASE64 secret is missing"
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/unlit.jks"
+          # Strip spaces and Windows line breaks that can sneak in when the secret is pasted.
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 --decode > "$RUNNER_TEMP/unlit.jks"
+
+      - name: Check the signing key opens
+        env:
+          UNLIT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          # Compare this fingerprint with: Get-FileHash C:\path\to\unlit.jks  (PowerShell)
+          echo "Key file: $(stat -c %s "$RUNNER_TEMP/unlit.jks") bytes, SHA-256 $(sha256sum "$RUNNER_TEMP/unlit.jks" | cut -d' ' -f1)"
+          if ! keytool -list -keystore "$RUNNER_TEMP/unlit.jks" -storepass:env UNLIT_KEYSTORE_PASSWORD > /dev/null; then
+            echo "::error::KEYSTORE_PASSWORD doesn't open the key file in KEYSTORE_BASE64. Either the password is wrong or the base64 came from a different .jks (compare the SHA-256 above with your file)."
+            exit 1
+          fi
+          echo "The key file opens with KEYSTORE_PASSWORD."
 
       - name: Build the release APK
         env:
