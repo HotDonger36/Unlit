@@ -142,7 +142,7 @@ private fun AppNav(refresh: Int, open: String?) {
                 composable("night") { NightScreen(refresh, onBack = back) }
                 composable("insights") { InsightsScreen(refresh, onBack = back) }
                 composable("history") { HistoryScreen(refresh, onBack = back, onOpenDay = { nav.navigate("day/$it") }) }
-                composable("battery") { BatteryScreen(refresh, onBack = back) }
+                composable("battery") { BatteryScreen(refresh, onBack = back, onApps = { nav.navigate("apps") }) }
                 composable("settings") { SettingsScreen(onBack = back, onLeaderboard = { nav.navigate("leaderboard") }) }
                 composable("leaderboard") { LeaderboardScreen(onBack = back) }
             }
