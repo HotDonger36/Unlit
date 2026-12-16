@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- app_name is set per build type in app/build.gradle.kts -->
+    <string name="widget_ring_description">Share of today on your phone</string>
+    <string name="widget_today_description">Away, on the phone and pickups today</string>
+    <string name="widget_top_apps_description">Your top 3 apps today</string>
+    <string name="widget_friends_description">Friends leaderboard for today</string>
 </resources>

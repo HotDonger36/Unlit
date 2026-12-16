@@ -39,6 +39,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import com.unlit.app.widget.Widgets
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -97,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     BatterySampler.record(this@MainActivity)
                     refresh++
+                    lifecycleScope.launch(Dispatchers.IO) { Widgets.refresh(this@MainActivity) }
                 }
                 Box(Modifier.fillMaxSize().background(T.p.bg)) {
                     if (!prefs.onboarded) OnboardingScreen(refresh) { refresh++ }
@@ -112,7 +117,7 @@ private fun AppNav(refresh: Int, open: String?) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    LaunchedEffect(open) { if (open == "night") nav.navigate("night") }
+    LaunchedEffect(open) { if (open != null && open != "today") runCatching { nav.navigate(open) } }
     fun go(r: String) = nav.navigate(r) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

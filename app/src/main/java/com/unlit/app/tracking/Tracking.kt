@@ -74,6 +74,7 @@ class SampleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val app = TrackerApp.instance
         app.repo.db.pruneBattery(System.currentTimeMillis() - 120L * 24 * 3_600_000)
         runCatching { NightReportWorker.maybeNotify(applicationContext) }
+        com.unlit.app.widget.Widgets.refresh(applicationContext)
         if (app.prefs.leaderboardJoined && System.currentTimeMillis() - app.prefs.lastUpload > 3 * 3_600_000L) {
             runCatching { Leaderboard.upload(app) }
         }
