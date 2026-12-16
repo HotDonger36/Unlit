@@ -75,7 +75,7 @@ fun NightScreen(refresh: Int, onBack: () -> Unit) {
                 )
                 ValueRow("Pickups in between", r.nightPickups.toString(), "Quick checks while you slept")
             }
-            Note("Unlit finds your sleep from your phone, not the clock: the longest stretch of 3 hours or more it lay untouched, any time of day. Quick checks under 5 minutes stay part of the same sleep. The report covers the sleep that ended on this day.")
+            Note(if (TrackerApp.instance.prefs.sleepAuto) "Unlit finds your sleep from your phone, not the clock: the longest stretch of 3 hours or more it lay untouched, any time of day. Quick checks under 5 minutes stay part of the same sleep. You can set your own sleep hours in Settings." else "Using the sleep hours you set in Settings. The longest stretch is the longest time inside them you didn't touch the phone.")
         }
     }
 }

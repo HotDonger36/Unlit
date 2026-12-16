@@ -34,6 +34,13 @@ class Prefs(context: Context) {
         private set
     var nightReportMinutes by mutableStateOf(sp.getInt("nightReportMinutes", 8 * 60))
         private set
+    /** true: find sleep as the longest phone-down stretch. false: use [sleepFrom]..[sleepTo]. */
+    var sleepAuto by mutableStateOf(sp.getBoolean("sleepAuto", true))
+        private set
+    var sleepFrom by mutableStateOf(sp.getInt("sleepFrom", 23 * 60))
+        private set
+    var sleepTo by mutableStateOf(sp.getInt("sleepTo", 7 * 60))
+        private set
     var preciseBattery by mutableStateOf(sp.getBoolean("preciseBattery", false))
         private set
     var onboarded by mutableStateOf(sp.getBoolean("onboarded", false))
@@ -66,6 +73,9 @@ class Prefs(context: Context) {
     fun updateTextSize(t: TextSize) { textSize = t; sp.edit().putString("text_size", t.name).apply() }
     fun updateNightReport(on: Boolean) { nightReport = on; sp.edit().putBoolean("nightReport", on).apply() }
     fun updateNightReportMinutes(m: Int) { nightReportMinutes = m; sp.edit().putInt("nightReportMinutes", m).apply() }
+    fun updateSleepAuto(on: Boolean) { sleepAuto = on; sp.edit().putBoolean("sleepAuto", on).apply() }
+    fun updateSleepFrom(m: Int) { sleepFrom = m; sp.edit().putInt("sleepFrom", m).apply() }
+    fun updateSleepTo(m: Int) { sleepTo = m; sp.edit().putInt("sleepTo", m).apply() }
     fun updatePreciseBattery(on: Boolean) { preciseBattery = on; sp.edit().putBoolean("preciseBattery", on).apply() }
     fun setOnboarded() { onboarded = true; sp.edit().putBoolean("onboarded", true).apply() }
 

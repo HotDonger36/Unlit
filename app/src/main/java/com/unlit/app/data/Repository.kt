@@ -117,19 +117,37 @@ class Repository(context: Context) {
         for (s in sessions) { if (s.start > t) gaps.add(Gap(t, s.start)); t = maxOf(t, s.end) }
         if (t < to) gaps.add(Gap(t, to, ongoing = to == now))
 
-        val core = gaps.filter { it.end > dayStart && it.ms >= MIN_SLEEP }.maxByOrNull { it.ms }
-        if (core == null) {
-            return NightReport(dayStart, dayStart, minOf(Days.end(morning), now), emptyList(), null, null, 0, 0L, null, null)
+        val prefs = com.unlit.app.TrackerApp.instance.prefs
+        val core: Gap?
+        val sleep: Gap
+        if (!prefs.sleepAuto) {
+            // Sleep hours set in Settings: the window that ends on this date.
+            val sEnd = Days.at(morning, prefs.sleepTo / 60, prefs.sleepTo % 60)
+            val sStart = if (prefs.sleepFrom < prefs.sleepTo) Days.at(morning, prefs.sleepFrom / 60, prefs.sleepFrom % 60)
+            else Days.at(eve, prefs.sleepFrom / 60, prefs.sleepFrom % 60)
+            if (now <= sStart) {
+                return NightReport(dayStart, sStart, sEnd, emptyList(), null, null, 0, 0L, null, null)
+            }
+            sleep = Gap(sStart, minOf(sEnd, now), ongoing = now < sEnd)
+            core = gaps.mapNotNull { g ->
+                val a0 = maxOf(g.start, sleep.start); val b0 = minOf(g.end, sleep.end)
+                if (b0 > a0) Gap(a0, b0, g.ongoing && b0 == g.end) else null
+            }.maxByOrNull { it.ms }
+        } else {
+            core = gaps.filter { it.end > dayStart && it.ms >= MIN_SLEEP }.maxByOrNull { it.ms }
+            if (core == null) {
+                return NightReport(dayStart, dayStart, minOf(Days.end(morning), now), emptyList(), null, null, 0, 0L, null, null)
+            }
+            // Grow the sleep across quick checks of the phone.
+            val k = gaps.indexOf(core)
+            var a = k
+            var b = k
+            fun quickBetween(g1: Gap, g2: Gap) = g2.start - g1.end <= QUICK_CHECK && g2.ms >= 30 * 60_000L && g1.ms >= 30 * 60_000L
+            while (a > 0 && quickBetween(gaps[a - 1], gaps[a])) a--
+            while (b < gaps.size - 1 && quickBetween(gaps[b], gaps[b + 1])) b++
+            sleep = Gap(gaps[a].start, gaps[b].end, gaps[b].ongoing)
         }
-        // Grow the sleep across quick checks of the phone.
-        val k = gaps.indexOf(core)
-        var a = k
-        var b = k
-        fun quickBetween(g1: Gap, g2: Gap) = g2.start - g1.end <= QUICK_CHECK && g2.ms >= 30 * 60_000L && g1.ms >= 30 * 60_000L
-        while (a > 0 && quickBetween(gaps[a - 1], gaps[a])) a--
-        while (b < gaps.size - 1 && quickBetween(gaps[b], gaps[b + 1])) b++
-        val sleep = Gap(gaps[a].start, gaps[b].end, gaps[b].ongoing)
-        val pickups = sessions.count { it.start >= sleep.start && it.end <= sleep.end }
+        val pickups = sessions.count { it.start >= sleep.start && it.start < sleep.end && (prefs.sleepAuto.not() || it.end <= sleep.end) }
 
         val wStart = sleep.start - 2 * 3_600_000L
         val wEnd = minOf(sleep.end + 3_600_000L, now)

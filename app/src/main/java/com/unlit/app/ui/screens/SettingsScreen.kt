@@ -66,12 +66,17 @@ fun SettingsScreen(onBack: () -> Unit, onLeaderboard: () -> Unit) {
     var lastTap by remember { mutableLongStateOf(0L) }
     var optIn by remember { mutableStateOf(false) }
     var sizeDialog by remember { mutableStateOf(false) }
+    var sleepDialog by remember { mutableStateOf(false) }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun askNotifications() {
         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     if (optIn) OptInDialog(onDismiss = { optIn = false }, onJoined = { optIn = false; onLeaderboard() })
+    if (sleepDialog) OptionDialog(
+        "Sleep time", listOf(true to "Automatic", false to "Set my hours"), prefs.sleepAuto,
+        { prefs.updateSleepAuto(it) }, { sleepDialog = false },
+    )
     if (sizeDialog) OptionDialog("Text size", TextSize.entries.map { it to it.label }, prefs.textSize, { prefs.updateTextSize(it) }, { sizeDialog = false })
 
     Screen(title = "Settings", onBack = onBack) {
@@ -94,6 +99,21 @@ fun SettingsScreen(onBack: () -> Unit, onLeaderboard: () -> Unit) {
                 prefs.updateNightReport(it)
                 if (it) askNotifications()
                 Scheduler.scheduleNightReport(ctx)
+            }
+            fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+            ValueRow(
+                "Sleep time",
+                if (prefs.sleepAuto) "Automatic" else "${hm(prefs.sleepFrom)} to ${hm(prefs.sleepTo)}",
+                if (prefs.sleepAuto) "Your longest phone-down stretch, any time of day" else "Your own sleep hours",
+                onClick = { sleepDialog = true },
+            )
+            if (!prefs.sleepAuto) {
+                ValueRow("Sleep from", hm(prefs.sleepFrom), onClick = {
+                    TimePickerDialog(ctx, { _, h, min -> prefs.updateSleepFrom(h * 60 + min) }, prefs.sleepFrom / 60, prefs.sleepFrom % 60, true).show()
+                })
+                ValueRow("Sleep until", hm(prefs.sleepTo), onClick = {
+                    TimePickerDialog(ctx, { _, h, min -> prefs.updateSleepTo(h * 60 + min) }, prefs.sleepTo / 60, prefs.sleepTo % 60, true).show()
+                })
             }
             SwitchRow("Precise battery tracking", "Notes every 1% change for sharper per-app estimates. Keeps a quiet notification.", prefs.preciseBattery) {
                 prefs.updatePreciseBattery(it)
