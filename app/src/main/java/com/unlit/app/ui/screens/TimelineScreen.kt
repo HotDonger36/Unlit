@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -65,7 +73,7 @@ fun TimelineScreen(
         for (s in day.sessions) for (a in s.apps) labels.getOrPut(a.pkg) { repo.reader.label(a.pkg) }
         TimelineData(day, repo.battery(day.dayStart, Days.end(date)), labels)
     }
-    var cursor by remember(date) { mutableStateOf<Float?>(null) }
+    // Two dots on the graph mark a period. With no period picked they sit at the start and end of the day.
     var range by remember(date) { mutableStateOf<Pair<Float, Float>?>(null) }
     val haptics = LocalHapticFeedback.current
 
@@ -83,129 +91,114 @@ fun TimelineScreen(
         val day = data.day
         val maxHour = if (day.isToday) Days.hourOf(date, day.end) else 24f
         fun msAt(h: Float) = day.dayStart + (h * HOUR).toLong()
+        val (startH, endH) = range ?: (0f to maxHour)
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // What's under your finger, or the selected period.
-            Box(Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                val c = cursor
-                val r = range
-                when {
-                    r != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${Fmt.time(msAt(r.first))} to ${Fmt.time(msAt(r.second))}", style = T.number, color = T.p.fg)
-                            Text("Drag the bars to change the period", style = T.rowSub, color = T.p.muted)
-                        }
-                        TextButtonU("Clear", { range = null })
-                    }
-                    c != null -> Tooltip(data, msAt(c))
-                    else -> Text("Drag along the bar to see any moment.\nHold still to pick a period.", style = T.rowSub, color = T.p.muted)
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${Fmt.time(msAt(startH))} to ${if (day.isToday && endH >= maxHour - 0.01f) "now" else Fmt.time(msAt(endH))}", style = T.number, color = T.p.fg)
+                    Text("Drag either dot to pick a period", style = T.rowSub, color = T.p.muted)
                 }
+                if (range != null) TextButtonU("Whole day", { range = null })
             }
 
+            val accent = T.p.accent
             val away = T.p.away
             val phone = T.p.phone
             val empty = T.p.track
-            val handleColor = T.p.fg
+            val grid = T.p.divider
+            val dotColor = T.p.fg
             val bg = T.p.bg
+            val labelStyle = T.monoSmall.copy(color = T.p.faint)
+            val measurer = rememberTextMeasurer()
+            val pts = data.track.points(day.dayStart, day.end)
+            val labelW = 34.dp
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(220.dp)
                     .pointerInput(date, maxHour) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             down.consume()
-                            val w = size.width.toFloat()
+                            val w = size.width - labelW.toPx()
                             fun hourAt(x: Float) = (x / w * 24f).coerceIn(0f, maxHour)
+                            val cur = range ?: (0f to maxHour)
                             val h0 = hourAt(down.position.x)
-                            val r = range
-                            if (r != null) {
-                                // Move whichever bar is closer.
-                                var handle = if (abs(h0 - r.first) < abs(h0 - r.second)) 0 else 1
-                                while (true) {
-                                    val ev = awaitPointerEvent()
-                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!ch.pressed) break
-                                    val h = hourAt(ch.position.x)
-                                    val cur = range ?: break
-                                    var a = if (handle == 0) h else cur.first
-                                    var b = if (handle == 1) h else cur.second
-                                    if (a > b) { val t = a; a = b; b = t; handle = 1 - handle }
-                                    range = a to b
-                                    ch.consume()
-                                }
-                            } else {
-                                cursor = h0
-                                // Wait up to 450 ms: a still finger means "hold", a moving one means "scrub".
-                                var released = false
-                                val held = withTimeoutOrNull(450L) {
-                                    var done = false
-                                    while (!done) {
-                                        val ev = awaitPointerEvent()
-                                        val ch = ev.changes.firstOrNull { it.id == down.id }
-                                        if (ch == null || !ch.pressed) {
-                                            released = true
-                                            done = true
-                                        } else if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                            cursor = hourAt(ch.position.x); ch.consume()
-                                            done = true
-                                        }
-                                    }
-                                    false
-                                }
-                                if (held == null) {
-                                    // Held still: switch to a period with two bars.
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    val cc = cursor ?: h0
-                                    range = (cc - 1f).coerceIn(0f, maxHour) to (cc + 1f).coerceIn(0f, maxHour)
-                                    cursor = null
-                                }
-                                // Keep scrubbing (or moving the new end bar) until the finger lifts.
-                                while (!released) {
-                                    val ev = awaitPointerEvent()
-                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!ch.pressed) break
-                                    val h = hourAt(ch.position.x)
-                                    val cur = range
-                                    if (cur != null) {
-                                        range = if (h >= cur.first) cur.first to h else h to cur.first
-                                    } else cursor = h
-                                    ch.consume()
-                                }
+                            // The dot nearer the finger follows it; the other stays put.
+                            val handle = if (abs(h0 - cur.first) <= abs(h0 - cur.second)) 0 else 1
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            fun move(h: Float) {
+                                val c = range ?: (0f to maxHour)
+                                val gap = 0.25f
+                                range = if (handle == 0) h.coerceAtMost(c.second - gap).coerceAtLeast(0f) to c.second
+                                else c.first to h.coerceAtLeast(c.first + gap).coerceAtMost(maxHour)
+                            }
+                            move(h0)
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!ch.pressed) break
+                                move(hourAt(ch.position.x))
+                                ch.consume()
                             }
                         }
                     }
             ) {
-                val w = size.width
-                val barTop = 12.dp.toPx()
-                val barH = size.height - 24.dp.toPx()
-                val nowX = maxHour / 24f * w
-                val r6 = CornerRadius(6.dp.toPx())
-                drawRoundRect(empty, Offset(0f, barTop), Size(w, barH), r6)
-                drawRect(away, Offset(0f, barTop), Size(nowX, barH))
-                for (s in day.sessions) {
-                    val a = Days.hourOf(date, s.start) / 24f * w
-                    val b = Days.hourOf(date, s.end) / 24f * w
-                    drawRect(phone, Offset(a, barTop), Size(max(b - a, 2f), barH))
+                val w = size.width - labelW.toPx()
+                val stripH = 8.dp.toPx()
+                val graphH = size.height - stripH - 14.dp.toPx()
+                val top = 8.dp.toPx()
+                fun x(t: Long) = ((t - day.dayStart).toFloat() / (24f * HOUR) * w).coerceIn(0f, w)
+                fun xh(h: Float) = h / 24f * w
+                fun y(level: Double) = top + (graphH - top) * (1f - level.toFloat() / 100f)
+
+                for (g in listOf(100, 50, 0)) {
+                    drawLine(grid, Offset(0f, y(g.toDouble())), Offset(w, y(g.toDouble())), 1f)
+                    val t = measurer.measure("$g%", labelStyle)
+                    drawText(t, topLeft = Offset(size.width - t.size.width, y(g.toDouble()) - t.size.height / 2f))
                 }
-                val rr = range
-                if (rr != null) {
-                    val a = rr.first / 24f * w
-                    val b = rr.second / 24f * w
-                    val shade = bg.copy(alpha = 0.7f)
-                    drawRect(shade, Offset(0f, barTop), Size(a, barH))
-                    drawRect(shade, Offset(b, barTop), Size(w - b, barH))
-                    for (x in listOf(a, b)) {
-                        drawRoundRect(handleColor, Offset(x - 2.dp.toPx(), 0f), Size(4.dp.toPx(), size.height), CornerRadius(2.dp.toPx()))
+
+                // Battery level as a purple area fading down.
+                if (pts.size >= 2) {
+                    val line = Path()
+                    pts.forEachIndexed { k, p -> if (k == 0) line.moveTo(x(p.time), y(p.level.toDouble())) else line.lineTo(x(p.time), y(p.level.toDouble())) }
+                    val area = Path().apply {
+                        addPath(line)
+                        lineTo(x(pts.last().time), graphH)
+                        lineTo(x(pts.first().time), graphH)
+                        close()
                     }
+                    drawPath(area, Brush.verticalGradient(listOf(accent.copy(alpha = 0.45f), accent.copy(alpha = 0f)), startY = top, endY = graphH))
+                    drawPath(line, accent, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
-                val cc = cursor
-                if (cc != null && rr == null) {
-                    val x = cc / 24f * w
-                    drawRoundRect(handleColor, Offset(x - 1.dp.toPx(), 2.dp.toPx()), Size(2.dp.toPx(), size.height - 4.dp.toPx()), CornerRadius(2f))
+
+                // Pickup strip: away in the accent, phone time in the foreground colour.
+                val sy = size.height - stripH
+                val r = CornerRadius(stripH / 2)
+                drawRoundRect(empty, Offset(0f, sy), Size(w, stripH), r)
+                drawRect(away, Offset(0f, sy), Size(xh(maxHour), stripH))
+                for (s in day.sessions) drawRect(phone, Offset(x(s.start), sy), Size(max(x(s.end) - x(s.start), 2f), stripH))
+
+                // Dim what lies outside the period.
+                val a = xh(startH)
+                val b = xh(endH)
+                val shade = bg.copy(alpha = 0.65f)
+                drawRect(shade, Offset(0f, 0f), Size(a, size.height))
+                drawRect(shade, Offset(b, 0f), Size(w - b, size.height))
+
+                // The two dots, each on the battery line (or mid-graph when there's no battery data).
+                for (h in listOf(startH, endH)) {
+                    val px = xh(h)
+                    val level = data.track.levelAt(msAt(h))
+                    val py = if (level != null) y(level) else (top + graphH) / 2
+                    drawLine(dotColor.copy(alpha = 0.35f), Offset(px, top), Offset(px, size.height), 1.dp.toPx())
+                    drawCircle(bg, 9.dp.toPx(), Offset(px, py))
+                    drawCircle(dotColor, 7.dp.toPx(), Offset(px, py))
+                    drawCircle(accent, 3.dp.toPx(), Offset(px, py))
                 }
             }
-            HourAxis()
+            Box(Modifier.padding(end = labelW)) { HourAxis() }
         }
 
         // Totals for the whole day, or the selected period.
@@ -225,33 +218,6 @@ fun TimelineScreen(
             if (rows.isEmpty()) ListRow(null, "Nothing recorded here yet", null, null)
             rows.forEach { row ->
                 ListRow(row.time, row.title, row.sub, row.batt.ifBlank { null }, dot = if (row.on) T.p.phone else T.p.away)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Tooltip(data: TimelineData, t: Long) {
-    val day = data.day
-    val s = day.sessions.firstOrNull { t >= it.start && t <= it.end }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (s != null) {
-            val app = s.apps.firstOrNull { t >= it.start && t < it.end }
-            val name = app?.let { data.labels[it.pkg] } ?: "Phone unlocked"
-            val inApp = app?.let { a -> s.apps.filter { it.pkg == a.pkg }.sumOf { it.ms } } ?: 0L
-            Text("${Fmt.time(t)}  $name", style = T.number, color = T.p.fg)
-            Text("Picked up ${Fmt.time(s.start)}, ${if (s.ongoing) "still on" else "put down " + Fmt.time(s.end)} · ${Fmt.dur(s.ms)}", style = T.rowSub, color = T.p.muted)
-            if (app != null) {
-                val batt = if (data.track.isEmpty) "" else " · " + Fmt.pct(s.apps.filter { it.pkg == app.pkg }.sumOf { data.track.drop(it.start, it.end) }) + " battery"
-                Text("${Fmt.dur(inApp)} in $name$batt", style = T.rowSub, color = T.p.muted)
-            }
-        } else {
-            val g = day.gaps().firstOrNull { t >= it.start && t <= it.end }
-            Text("${Fmt.time(t)}  Away", style = T.number, color = T.p.away)
-            if (g != null) {
-                Text("Put down ${Fmt.time(g.start)}, ${if (g.ongoing) "not picked up yet" else "picked up " + Fmt.time(g.end)}", style = T.rowSub, color = T.p.muted)
-                val batt = if (data.track.isEmpty) "" else " · " + Fmt.pct(data.track.drop(g.start, g.end)) + " battery"
-                Text("${Fmt.dur(g.ms)} away$batt", style = T.rowSub, color = T.p.muted)
             }
         }
     }
