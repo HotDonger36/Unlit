@@ -2,22 +2,29 @@ package com.unlit.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import com.unlit.app.TrackerApp
 import com.unlit.app.data.DayData
 import com.unlit.app.data.Days
 import com.unlit.app.data.Fmt
 import com.unlit.app.data.NightReport
-import com.unlit.app.ui.components.DayStrip
 import com.unlit.app.ui.components.Expander
-import com.unlit.app.ui.components.HourAxis
 import com.unlit.app.ui.components.IconBtn
-import com.unlit.app.ui.components.Legend
 import com.unlit.app.ui.components.Loading
 import com.unlit.app.ui.components.Metrics
 import com.unlit.app.ui.components.Screen
@@ -73,19 +80,31 @@ fun TodayScreen(
         if (data == null) { Loading(); return@Screen }
         val day = data.day
 
-        // The one number that matters.
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(Fmt.dur(day.awayMs), style = T.hero, color = T.p.away)
-            Text("away from your phone today", style = T.row, color = T.p.muted)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DayStrip(day.sessions, day.dayStart, Days.end(today), day.end)
-            HourAxis()
+        // One ring: the share of today so far spent away from the phone.
+        val awayShare = (day.awayMs.toFloat() / maxOf(1L, day.elapsedMs)).coerceIn(0f, 1f)
+        val track = T.p.track
+        val arc = T.p.away
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(220.dp)) {
+                val stroke = 14.dp.toPx()
+                val inset = stroke / 2
+                val box = Size(size.width - stroke, size.height - stroke)
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(stroke))
+                if (awayShare > 0f) drawArc(arc, -90f, 360f * awayShare, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "${(awayShare * 100).roundToInt()}%",
+                    style = T.mono.copy(fontSize = 34.sp, fontWeight = FontWeight.Light),
+                    color = T.p.away,
+                )
+                Text("of today away", style = T.rowSub, color = T.p.muted)
+            }
         }
         Metrics(
-            Triple(Fmt.dur(day.phoneMs), "on phone", null),
+            Triple(Fmt.dur(day.awayMs), "away", T.p.away),
+            Triple(Fmt.dur(day.phoneMs), "on the phone", null),
             Triple(day.pickups.toString(), "pickups", null),
-            Triple("${(day.awayMs * 100 / maxOf(1L, day.elapsedMs))}%", "of the day away", null),
         )
 
         Expander {
@@ -117,15 +136,14 @@ fun TodayScreen(
                     if (data.hasBattery) "Estimated" else "Builds up over the day",
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) { Legend("Away" to T.p.away, "On phone" to T.p.phone) }
         }
 
         Section("More") {
-            ValueRow("Timeline", "", "Every pickup and put-down", onClick = onTimeline)
             ValueRow("Night report", data.night.freeNight?.let { Fmt.dur(it.ms) } ?: "-", "Phone-free last night", valueColor = T.p.away, onClick = onNight)
             ValueRow("This week", data.weekAvg?.let { Fmt.dur(it) } ?: "-", "Average on phone a day", onClick = onInsights)
             ValueRow("History", "", "Day by day", onClick = onHistory)
             ValueRow("Battery", data.batteryNow?.let { "$it%" } ?: "-", "Level through the day", onClick = onBattery)
+            ValueRow("Timeline", "", "Every pickup and put-down", onClick = onTimeline)
         }
     }
 }
