@@ -206,7 +206,7 @@ class TopAppsWidget : GlanceAppWidget() {
         provideContent {
             Card(GlanceModifier.clickable(open(context, "apps"))) {
                 Column(GlanceModifier.fillMaxSize()) {
-                    Header("${Fmt.dur(n.phoneMs).uppercase()} TODAY")
+                    Header("${compact(n.phoneMs)} today")
                     if (n.apps.isEmpty()) {
                         Spacer(GlanceModifier.height(14.dp))
                         Text("No app use yet today", style = sans(13, MUTED))
