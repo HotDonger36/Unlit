@@ -99,40 +99,59 @@ class Repository(context: Context) {
     // ---------- Night ----------
 
     /** The night that ends on the morning of [morning]: 21:00 the evening before to 11:00. */
+    /**
+     * The sleep that ended on [morning]'s date, found from the phone rather than the clock, so
+     * shift sleep in the afternoon works as well as a normal night: the longest stretch of 3 h or
+     * more with the phone down. Quick checks (under 5 min) between stretches of 30 min or more
+     * count as night pickups inside the same sleep.
+     */
     fun night(morning: LocalDate): NightReport {
         val eve = morning.minusDays(1)
-        val wStart = Days.at(eve, 21)
-        val wEnd = minOf(Days.at(morning, 11), System.currentTimeMillis())
-        val sessions = (day(eve).sessions + day(morning).sessions)
-            .filter { it.end > wStart && it.start < wEnd }
-            .map { Session(maxOf(it.start, wStart), minOf(it.end, wEnd), it.apps.filter { a -> a.end > wStart && a.start < wEnd }, it.ongoing) }
+        val dayStart = Days.start(morning)
+        val now = System.currentTimeMillis()
+        val from = Days.start(eve)
+        val to = minOf(Days.end(morning), now)
+        val sessions = (day(eve).sessions + day(morning).sessions).sortedBy { it.start }
         val gaps = ArrayList<Gap>()
-        var t = wStart
+        var t = from
         for (s in sessions) { if (s.start > t) gaps.add(Gap(t, s.start)); t = maxOf(t, s.end) }
-        if (t < wEnd) gaps.add(Gap(t, wEnd, ongoing = wEnd < Days.at(morning, 11)))
-        val free = gaps.maxByOrNull { it.ms }?.takeIf { it.ms > 0 }
+        if (t < to) gaps.add(Gap(t, to, ongoing = to == now))
 
-        val midnight = Days.start(morning)
-        val nightPickups = sessions.count { it.start in midnight until Days.at(morning, 6) }
+        val core = gaps.filter { it.end > dayStart && it.ms >= MIN_SLEEP }.maxByOrNull { it.ms }
+        if (core == null) {
+            return NightReport(dayStart, dayStart, minOf(Days.end(morning), now), emptyList(), null, null, 0, 0L, null, null)
+        }
+        // Grow the sleep across quick checks of the phone.
+        val k = gaps.indexOf(core)
+        var a = k
+        var b = k
+        fun quickBetween(g1: Gap, g2: Gap) = g2.start - g1.end <= QUICK_CHECK && g2.ms >= 30 * 60_000L && g1.ms >= 30 * 60_000L
+        while (a > 0 && quickBetween(gaps[a - 1], gaps[a])) a--
+        while (b < gaps.size - 1 && quickBetween(gaps[b], gaps[b + 1])) b++
+        val sleep = Gap(gaps[a].start, gaps[b].end, gaps[b].ongoing)
+        val pickups = sessions.count { it.start >= sleep.start && it.end <= sleep.end }
 
-        // Phone time after 23:00 until the phone was put down for the night.
-        val lateFrom = Days.at(eve, 23)
-        val lateTo = free?.start ?: wEnd
+        val wStart = sleep.start - 2 * 3_600_000L
+        val wEnd = minOf(sleep.end + 3_600_000L, now)
+        val inWindow = sessions.filter { it.end > wStart && it.start < wEnd }
+            .map { Session(maxOf(it.start, wStart), minOf(it.end, wEnd), it.apps.filter { x -> x.end > wStart && x.start < wEnd }, it.ongoing) }
+
+        // Phone time in the 2 hours before falling asleep.
         var lateMs = 0L
         val lateApps = HashMap<String, Long>()
-        for (s in sessions) {
-            val a = maxOf(s.start, lateFrom); val b = minOf(s.end, lateTo)
-            if (b > a) {
-                lateMs += b - a
+        for (s in inWindow) {
+            val x0 = maxOf(s.start, wStart); val x1 = minOf(s.end, sleep.start)
+            if (x1 > x0) {
+                lateMs += x1 - x0
                 for (sp in s.apps) {
-                    val x = maxOf(sp.start, a); val y = minOf(sp.end, b)
-                    if (y > x && sp.pkg !in reader.launchers) lateApps[sp.pkg] = (lateApps[sp.pkg] ?: 0) + (y - x)
+                    val y0 = maxOf(sp.start, x0); val y1 = minOf(sp.end, x1)
+                    if (y1 > y0 && sp.pkg !in reader.launchers) lateApps[sp.pkg] = (lateApps[sp.pkg] ?: 0) + (y1 - y0)
                 }
             }
         }
         return NightReport(
-            nightOf = Days.start(eve), windowStart = wStart, windowEnd = Days.at(morning, 11),
-            sessions = sessions, freeNight = free, nightPickups = nightPickups, lateMs = lateMs,
+            nightOf = dayStart, windowStart = wStart, windowEnd = sleep.end + 3_600_000L,
+            sessions = inWindow, freeNight = core, sleep = sleep, nightPickups = pickups, lateMs = lateMs,
             lateTopApp = lateApps.maxByOrNull { it.value }?.key?.let { reader.label(it) },
             avgFreeNightMs = null,
         )
@@ -218,5 +237,7 @@ class Repository(context: Context) {
 
     companion object {
         const val OTHER = "__other__"
+        const val MIN_SLEEP = 3 * 3_600_000L
+        const val QUICK_CHECK = 5 * 60_000L
     }
 }

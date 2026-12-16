@@ -52,6 +52,11 @@ class Prefs(context: Context) {
             sp.edit().putString("deviceId", it).apply()
         }
 
+    /** End time of the last sleep a report was sent for. */
+    var lastNightReport: Long
+        get() = sp.getLong("lastNightReport", 0)
+        set(v) = sp.edit().putLong("lastNightReport", v).apply()
+
     var lastUpload: Long
         get() = sp.getLong("lbLastUpload", 0)
         set(v) = sp.edit().putLong("lbLastUpload", v).apply()

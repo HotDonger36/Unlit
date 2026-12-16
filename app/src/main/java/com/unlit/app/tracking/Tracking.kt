@@ -61,19 +61,9 @@ object Scheduler {
         if (TrackerApp.instance.prefs.preciseBattery) PreciseTrackingService.start(context)
     }
 
+    /** The night report is sent from [SampleWorker] once a sleep has ended; the old fixed-time job is retired. */
     fun scheduleNightReport(context: Context) {
-        val prefs = TrackerApp.instance.prefs
-        val wm = WorkManager.getInstance(context)
-        if (!prefs.nightReport) { wm.cancelUniqueWork("night"); return }
-        val now = LocalTime.now()
-        val target = LocalTime.of(prefs.nightReportMinutes / 60, prefs.nightReportMinutes % 60)
-        var delayMin = java.time.Duration.between(now, target).toMinutes()
-        if (delayMin <= 0) delayMin += 24 * 60
-        wm.enqueueUniquePeriodicWork(
-            "night", ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<NightReportWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(delayMin, TimeUnit.MINUTES).build()
-        )
+        WorkManager.getInstance(context).cancelUniqueWork("night")
     }
 }
 
@@ -83,6 +73,7 @@ class SampleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         BatterySampler.record(applicationContext)
         val app = TrackerApp.instance
         app.repo.db.pruneBattery(System.currentTimeMillis() - 120L * 24 * 3_600_000)
+        runCatching { NightReportWorker.maybeNotify(applicationContext) }
         if (app.prefs.leaderboardJoined && System.currentTimeMillis() - app.prefs.lastUpload > 3 * 3_600_000L) {
             runCatching { Leaderboard.upload(app) }
         }
@@ -90,28 +81,42 @@ class SampleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     }
 }
 
+/** Kept so already-queued jobs from older versions still resolve; it just checks for a finished sleep. */
 class NightReportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        val app = TrackerApp.instance
-        if (!app.prefs.nightReport) return Result.success()
-        val r = app.repo.night(Days.today())
-        val free = r.freeNight ?: return Result.success()
-        val text = "Phone-free for ${Fmt.dur(free.ms)}. Put down ${Fmt.time(free.start)}, " +
-            "${r.nightPickups} night " + (if (r.nightPickups == 1) "pickup" else "pickups") + "."
-        val open = PendingIntent.getActivity(
-            applicationContext, 1,
-            Intent(applicationContext, MainActivity::class.java).putExtra("open", "night"),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val n = NotificationCompat.Builder(applicationContext, TrackerApp.CH_REPORT)
-            .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle("Your night report")
-            .setContentText(text)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        runCatching { NotificationManagerCompat.from(applicationContext).notify(2, n) }
+        maybeNotify(applicationContext)
         return Result.success()
+    }
+
+    companion object {
+        /** Sends the report about 30 minutes after a sleep ends, once per sleep, whatever the time of day. */
+        fun maybeNotify(context: Context) {
+            val app = TrackerApp.instance
+            if (!app.prefs.nightReport) return
+            val now = System.currentTimeMillis()
+            val r = app.repo.night(Days.today())
+            val sleep = r.sleep ?: return
+            if (sleep.ongoing) return
+            if (now - sleep.end < 30 * 60_000L || now - sleep.end > 6 * 3_600_000L) return
+            if (app.prefs.lastNightReport >= sleep.end) return
+            app.prefs.lastNightReport = sleep.end
+            val text = "Slept from ${Fmt.time(sleep.start)} to ${Fmt.time(sleep.end)}, phone-free for ${Fmt.dur(r.freeNight?.ms ?: sleep.ms)}. " +
+                "${r.nightPickups} " + (if (r.nightPickups == 1) "pickup" else "pickups") + " in between."
+            val open = PendingIntent.getActivity(
+                context, 1,
+                Intent(context, MainActivity::class.java).putExtra("open", "night"),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = NotificationCompat.Builder(context, TrackerApp.CH_REPORT)
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle("Your sleep report")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            runCatching { NotificationManagerCompat.from(context).notify(2, n) }
+        }
     }
 }
 

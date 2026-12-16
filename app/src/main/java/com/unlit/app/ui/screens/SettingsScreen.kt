@@ -90,19 +90,10 @@ fun SettingsScreen(onBack: () -> Unit, onLeaderboard: () -> Unit) {
         }
 
         Section("Tracking") {
-            SwitchRow("Night report", "A short summary of your night each morning", prefs.nightReport) {
+            SwitchRow("Night report", "A short summary about 30 minutes after you wake up, whenever you sleep", prefs.nightReport) {
                 prefs.updateNightReport(it)
                 if (it) askNotifications()
                 Scheduler.scheduleNightReport(ctx)
-            }
-            if (prefs.nightReport) {
-                val m = prefs.nightReportMinutes
-                ValueRow("Report time", "%02d:%02d".format(m / 60, m % 60), onClick = {
-                    TimePickerDialog(ctx, { _, h, min ->
-                        prefs.updateNightReportMinutes(h * 60 + min)
-                        Scheduler.scheduleNightReport(ctx)
-                    }, m / 60, m % 60, true).show()
-                })
             }
             SwitchRow("Precise battery tracking", "Notes every 1% change for sharper per-app estimates. Keeps a quiet notification.", prefs.preciseBattery) {
                 prefs.updatePreciseBattery(it)

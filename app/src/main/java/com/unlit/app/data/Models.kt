@@ -67,7 +67,10 @@ data class NightReport(
     val windowStart: Long,
     val windowEnd: Long,
     val sessions: List<Session>,
+    /** Longest uninterrupted stretch with the phone down. */
     val freeNight: Gap?,
+    /** The whole sleep, including quick checks of the phone. */
+    val sleep: Gap?,
     val nightPickups: Int,
     val lateMs: Long,
     val lateTopApp: String?,

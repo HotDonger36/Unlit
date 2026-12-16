@@ -41,22 +41,22 @@ fun NightScreen(refresh: Int, onBack: () -> Unit) {
             IconBtn(UI.Right, "Later night", { if (morning < today) morning = morning.plusDays(1) }, enabled = morning < today)
         },
     ) {
-        Text("Night of ${Fmt.range(eve, morning)}", style = T.mono, color = T.p.muted)
+        Text(r?.sleep?.let { "Sleep of ${Fmt.range(eve, morning)}, ${Fmt.time(it.start)} to ${if (it.ongoing) "now" else Fmt.time(it.end)}" } ?: "Sleep ending ${Fmt.longDate(morning)}", style = T.mono, color = T.p.muted)
         if (r == null) { Loading(); return@Screen }
         val free = r.freeNight
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(free?.let { Fmt.dur(it.ms) } ?: "-", style = T.hero, color = T.p.away)
-            Text("without touching your phone", style = T.row, color = T.p.muted)
+            Text("without touching your phone, longest stretch", style = T.row, color = T.p.muted)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val a = Days.at(eve, 22); val b = Days.at(morning, 8)
+            val a = r.windowStart; val b = maxOf(r.windowEnd, a + 3_600_000L)
             DayStrip(r.sessions, a, b, minOf(System.currentTimeMillis(), b))
-            HourAxis(listOf("22", "00", "02", "04", "06", "08"))
+            HourAxis((0..4).map { Fmt.time(a + (b - a) * it / 4) })
         }
         Metrics(
-            Triple(free?.let { Fmt.time(it.start) } ?: "-", "put down", null),
-            Triple(free?.let { if (it.ongoing) "-" else Fmt.time(it.end) } ?: "-", "picked up", null),
-            Triple(r.nightPickups.toString(), "night pickups", null),
+            Triple(r.sleep?.let { Fmt.time(it.start) } ?: "-", "put down", null),
+            Triple(r.sleep?.let { if (it.ongoing) "-" else Fmt.time(it.end) } ?: "-", "picked up", null),
+            Triple(r.nightPickups.toString(), "pickups in between", null),
         )
         Expander {
             Column {
@@ -70,12 +70,12 @@ fun NightScreen(refresh: Int, onBack: () -> Unit) {
                     )
                 }
                 ValueRow(
-                    "On phone after 23:00", Fmt.dur(r.lateMs),
-                    r.lateTopApp?.let { "Mostly $it" } ?: "Before you put it down for the night",
+                    "On phone before sleep", Fmt.dur(r.lateMs),
+                    r.lateTopApp?.let { "Mostly $it" } ?: "In the 2 hours before you put it down",
                 )
-                ValueRow("Night pickups", r.nightPickups.toString(), "Between 00:00 and 06:00")
+                ValueRow("Pickups in between", r.nightPickups.toString(), "Quick checks while you slept")
             }
-            Note("Your phone-free night is the longest stretch you didn't touch the phone between 21:00 and 11:00.")
+            Note("Unlit finds your sleep from your phone, not the clock: the longest stretch of 3 hours or more it lay untouched, any time of day. Quick checks under 5 minutes stay part of the same sleep. The report covers the sleep that ended on this day.")
         }
     }
 }
