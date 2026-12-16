@@ -110,7 +110,6 @@ fun TodayScreen(
         Expander {
             val first = day.sessions.firstOrNull { it.start - day.dayStart >= 4 * 3_600_000L } ?: day.sessions.firstOrNull()
             val longest = day.gaps().maxByOrNull { it.ms }
-            val lastGap = day.gaps().lastOrNull { !it.ongoing }
             Column {
                 val usual = data.usual
                 val diff = if (usual != null) (usual - day.pickups).roundToInt() else null
@@ -128,9 +127,6 @@ fun TodayScreen(
                     longest?.let { Fmt.time(it.start) + " to " + if (it.ongoing) "now" else Fmt.time(it.end) },
                 )
                 ValueRow("First pickup", first?.let { Fmt.time(it.start) } ?: "-", data.firstApp?.let { "Opened $it" })
-                if (lastGap != null && day.sessions.lastOrNull()?.ongoing == true) {
-                    ValueRow("Before this pickup", Fmt.dur(lastGap.ms), "Away from ${Fmt.time(lastGap.start)} to ${Fmt.time(lastGap.end)}")
-                }
                 ValueRow(
                     "Battery used on phone", if (data.hasBattery) Fmt.pct(data.battUsed) else "-",
                     if (data.hasBattery) "Estimated" else "Builds up over the day",
