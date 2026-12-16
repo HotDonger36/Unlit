@@ -2,6 +2,8 @@
 #
 # - Push a tag like v1.2.0  -> builds the APK and publishes it as a GitHub release.
 # - "Run workflow" button on the Actions tab -> builds a test APK only (download it from the run page).
+#   Fill in "replace_in_release" with an existing tag (like v0.1.1) to swap that release's APK
+#   for this build instead of making a new tag.
 #
 # The signing key comes from the repo's Secrets (Settings -> Secrets and variables -> Actions):
 #   KEYSTORE_BASE64    the .jks file as base64 text
@@ -16,6 +18,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      replace_in_release:
+        description: "Existing release tag to put this APK in (leave empty for a test build)"
+        required: false
+        default: ""
 
 permissions:
   contents: write # needed to publish the release
@@ -95,6 +102,19 @@ jobs:
           files: out/*.apk
           generate_release_notes: true
           make_latest: true
+
+      - name: Replace the APK in an existing release
+        if: github.event_name == 'workflow_dispatch' && inputs.replace_in_release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.replace_in_release }}
+        run: |
+          gh release view "$TAG" > /dev/null
+          for old in $(gh release view "$TAG" --json assets --jq '.assets[].name' | grep '\.apk$'); do
+            gh release delete-asset "$TAG" "$old" --yes
+          done
+          gh release upload "$TAG" out/*.apk --clobber
+          echo "Replaced the APK in release $TAG."
 
       - name: Remove the key file
         if: always()
