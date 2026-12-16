@@ -118,10 +118,10 @@ private fun AppNav(refresh: Int, open: String?) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     LaunchedEffect(open) { if (open != null && open != "today") runCatching { nav.navigate(open) } }
+    // A tab always opens its main screen: drop any sub-screen that was open.
     fun go(r: String) = nav.navigate(r) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        popUpTo(nav.graph.findStartDestination().id)
         launchSingleTop = true
-        restoreState = true
     }
     val back: () -> Unit = { nav.popBackStack() }
     Column(Modifier.fillMaxSize().background(T.p.bg)) {
