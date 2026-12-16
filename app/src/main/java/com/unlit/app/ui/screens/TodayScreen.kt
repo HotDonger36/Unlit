@@ -80,30 +80,30 @@ fun TodayScreen(
         if (data == null) { Loading(); return@Screen }
         val day = data.day
 
-        // One ring: the share of today so far spent away from the phone.
-        val awayShare = (day.awayMs.toFloat() / maxOf(1L, day.elapsedMs)).coerceIn(0f, 1f)
+        // One ring: the share of today so far spent on the phone.
+        val phoneShare = (day.phoneMs.toFloat() / maxOf(1L, day.elapsedMs)).coerceIn(0f, 1f)
         val track = T.p.track
-        val arc = T.p.away
+        val arc = T.p.accent
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(220.dp)) {
                 val stroke = 14.dp.toPx()
                 val inset = stroke / 2
                 val box = Size(size.width - stroke, size.height - stroke)
                 drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(stroke))
-                if (awayShare > 0f) drawArc(arc, -90f, 360f * awayShare, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
+                if (phoneShare > 0f) drawArc(arc, -90f, 360f * phoneShare, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "${(awayShare * 100).roundToInt()}%",
+                    "${(phoneShare * 100).roundToInt()}%",
                     style = T.mono.copy(fontSize = 34.sp, fontWeight = FontWeight.Light),
-                    color = T.p.away,
+                    color = T.p.accent,
                 )
-                Text("of today away", style = T.rowSub, color = T.p.muted)
+                Text("of today on the phone", style = T.rowSub, color = T.p.muted)
             }
         }
         Metrics(
-            Triple(Fmt.dur(day.awayMs), "away", T.p.away),
-            Triple(Fmt.dur(day.phoneMs), "on the phone", null),
+            Triple(Fmt.dur(day.phoneMs), "on the phone", T.p.accent),
+            Triple(Fmt.dur(day.awayMs), "away", null),
             Triple(day.pickups.toString(), "pickups", null),
         )
 
