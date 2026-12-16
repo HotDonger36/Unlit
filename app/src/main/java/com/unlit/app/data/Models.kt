@@ -93,4 +93,11 @@ data class WeeklyInsight(
     val quickReturnShare: Double?,
     val avgFreeNightMs: Long?,
     val chargeTip: String?,
+    /** Each of the 7 days: start of day and time away from the phone. */
+    val awayByDay: List<Pair<Long, Long>> = emptyList(),
+    val totalAwayMs: Long = 0,
+    val prevTotalAwayMs: Long? = null,
+    val longestBreakMs: Long = 0,
+    /** The day with the least phone time. */
+    val calmestDay: Long? = null,
 )

@@ -220,6 +220,12 @@ class Repository(context: Context) {
 
         val nights = (0..6).mapNotNull { night(today.minusDays(it.toLong())).freeNight?.ms }.filter { it > 0 }
 
+        // For the weekly card: time away on each day that has data.
+        val all = days(from, to)
+        val awayByDay = all.map { d -> d.dayStart to (if (d.sessions.isEmpty()) 0L else d.awayMs) }
+        val prevAway = if (prev.size >= 3) prev.sumOf { it.awayMs } else null
+        val longestBreak = week.flatMap { it.gaps() }.maxOfOrNull { it.ms } ?: 0L
+
         return WeeklyInsight(
             from = Days.start(from), to = Days.start(to),
             avgPhoneMs = avg, prevAvgPhoneMs = prevAvg,
@@ -230,6 +236,11 @@ class Repository(context: Context) {
             quickReturnShare = if (topPkgPickups >= 5) quick.toDouble() / topPkgPickups else null,
             avgFreeNightMs = if (nights.size >= 2) nights.average().toLong() else null,
             chargeTip = chargeTip(today),
+            awayByDay = awayByDay,
+            totalAwayMs = week.sumOf { it.awayMs },
+            prevTotalAwayMs = prevAway,
+            longestBreakMs = longestBreak,
+            calmestDay = week.minByOrNull { it.phoneMs }?.dayStart,
         )
     }
 

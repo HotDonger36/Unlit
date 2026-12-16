@@ -1,7 +1,7 @@
 package com.unlit.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -36,7 +36,7 @@ import com.unlit.app.ui.theme.T
 
 object Feel {
     /** Everything that moves uses this: 250 ms, ease-out. Reduce motion makes it instant. */
-    fun <V> spec(): AnimationSpec<V> =
+    fun <V> spec(): FiniteAnimationSpec<V> =
         if (TrackerApp.instance.prefs.reduceMotion) snap() else tween(250, easing = LinearOutSlowInEasing)
 
     /** A light tick for toggles, tab changes and choices. Never on scrolling. */
