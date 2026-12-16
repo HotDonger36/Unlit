@@ -181,6 +181,28 @@ class Repository(context: Context) {
         return r.copy(avgFreeNightMs = if (others.size >= 2) others.average().toLong() else null)
     }
 
+    // ---------- Your data ----------
+
+    /** Days of history Unlit can show: from its oldest record, at least today. */
+    fun historyDays(): Int {
+        val oldest = db.oldest() ?: return 1
+        return (ChronoUnit.DAYS.between(Days.of(oldest), Days.today()) + 1).toInt().coerceAtLeast(1)
+    }
+
+    /** One line per day: date, minutes on the phone and away, pickups, most used app. */
+    fun exportCsv(): String {
+        val today = Days.today()
+        val n = historyDays().coerceAtMost(120)
+        val sb = StringBuilder("date,phone_minutes,away_minutes,pickups,top_app\n")
+        for (k in n - 1 downTo 0) {
+            val d = today.minusDays(k.toLong())
+            val day = day(d)
+            val top = topApp(day)?.replace(",", " ") ?: ""
+            sb.append("$d,${day.phoneMs / 60_000},${day.awayMs / 60_000},${day.pickups},$top\n")
+        }
+        return sb.toString()
+    }
+
     // ---------- Weekly insight ----------
 
     fun weekly(): WeeklyInsight {

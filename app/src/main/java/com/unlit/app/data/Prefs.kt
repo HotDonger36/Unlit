@@ -80,6 +80,16 @@ class Prefs(context: Context) {
     fun updateSleepAuto(on: Boolean) { sleepAuto = on; sp.edit().putBoolean("sleepAuto", on).apply() }
     fun updateSleepFrom(m: Int) { sleepFrom = m; sp.edit().putInt("sleepFrom", m).apply() }
     fun updateSleepTo(m: Int) { sleepTo = m; sp.edit().putInt("sleepTo", m).apply() }
+    /** Back to defaults, keeping only that the intro was seen. */
+    fun resetAll() {
+        sp.edit().clear().putBoolean("onboarded", true).apply()
+        accent = "PURPLE"; themeMode = ThemeMode.DARK; textSize = TextSize.MEDIUM
+        nightReport = true; nightReportMinutes = 8 * 60; preciseBattery = false
+        sleepAuto = true; sleepFrom = 23 * 60; sleepTo = 7 * 60
+        haptics = true; reduceMotion = false
+        leaderboardJoined = false; nickname = ""; groupCode = ""
+    }
+
     fun updateHaptics(on: Boolean) { haptics = on; sp.edit().putBoolean("haptics", on).apply() }
     fun updateReduceMotion(on: Boolean) { reduceMotion = on; sp.edit().putBoolean("reduceMotion", on).apply() }
     fun updatePreciseBattery(on: Boolean) { preciseBattery = on; sp.edit().putBoolean("preciseBattery", on).apply() }

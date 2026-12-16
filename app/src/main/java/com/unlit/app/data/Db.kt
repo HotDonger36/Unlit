@@ -52,6 +52,26 @@ class Db(context: Context) : SQLiteOpenHelper(context, "tracker.db", null, 1) {
         return out
     }
 
+    /** The earliest moment Unlit has its own records for (battery samples or saved days). */
+    fun oldest(): Long? {
+        val db = readableDatabase
+        var t: Long? = null
+        db.rawQuery("SELECT MIN(t) FROM battery", null).use { c -> if (c.moveToFirst() && !c.isNull(0)) t = c.getLong(0) }
+        db.rawQuery("SELECT MIN(day) FROM day_cache", null).use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) {
+                val d = Days.start(LocalDate.parse(c.getString(0)))
+                t = if (t == null) d else minOf(t!!, d)
+            }
+        }
+        return t
+    }
+
+    /** Deletes everything Unlit has stored. */
+    fun wipe() {
+        writableDatabase.execSQL("DELETE FROM battery")
+        writableDatabase.execSQL("DELETE FROM day_cache")
+    }
+
     fun pruneBattery(olderThan: Long) {
         writableDatabase.delete("battery", "t < ?", arrayOf(olderThan.toString()))
     }
