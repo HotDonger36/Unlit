@@ -162,8 +162,8 @@ class TodayWidget : GlanceAppWidget() {
                     Header(time)
                     Spacer(GlanceModifier.defaultWeight())
                     Row(GlanceModifier.fillMaxWidth()) {
-                        Figure(Fmt.dur(n.awayMs), "away", a, GlanceModifier.defaultWeight())
-                        Figure(Fmt.dur(n.phoneMs), "on phone", FG, GlanceModifier.defaultWeight())
+                        Figure(compact(n.awayMs), "away", a, GlanceModifier.defaultWeight())
+                        Figure(compact(n.phoneMs), "on phone", FG, GlanceModifier.defaultWeight())
                         Figure(n.pickups.toString(), "pickups", FG, GlanceModifier.defaultWeight())
                     }
                     Spacer(GlanceModifier.defaultWeight())
@@ -179,10 +179,16 @@ class TodayWidget : GlanceAppWidget() {
     }
 }
 
+/** Tight hours and minutes for narrow widget columns: "12h 54", "48m". */
+private fun compact(ms: Long): String {
+    val min = ms / 60_000
+    return if (min < 60) "${min}m" else "${min / 60}h %02d".format(min % 60)
+}
+
 @Composable
 private fun Figure(value: String, label: String, color: Color, modifier: GlanceModifier) {
     Column(modifier) {
-        Text(value, style = mono(19, color), maxLines = 1)
+        Text(value, style = mono(17, color), maxLines = 1)
         Text(label, style = sans(12, MUTED), maxLines = 1)
     }
 }
