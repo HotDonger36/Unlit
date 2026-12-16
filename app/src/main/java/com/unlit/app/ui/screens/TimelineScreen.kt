@@ -40,6 +40,7 @@ import com.unlit.app.data.Days
 import com.unlit.app.data.Fmt
 import com.unlit.app.data.Session
 import com.unlit.app.ui.components.HourAxis
+import com.unlit.app.ui.components.Feel
 import com.unlit.app.ui.components.ListRow
 import com.unlit.app.ui.components.Loading
 import com.unlit.app.ui.components.Metrics
@@ -127,8 +128,11 @@ fun TimelineScreen(
                             val h0 = hourAt(down.position.x)
                             // The dot nearer the finger follows it; the other stays put.
                             val handle = if (abs(h0 - cur.first) <= abs(h0 - cur.second)) 0 else 1
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            Feel.tick(haptics)
+                            var lastHour = h0.toInt()
                             fun move(h: Float) {
+                                // A light tick each time a dot crosses a whole hour.
+                                if (h.toInt() != lastHour) { lastHour = h.toInt(); Feel.tick(haptics) }
                                 val c = range ?: (0f to maxHour)
                                 val gap = 0.25f
                                 range = if (handle == 0) h.coerceAtMost(c.second - gap).coerceAtLeast(0f) to c.second
