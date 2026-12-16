@@ -50,7 +50,10 @@ android {
             resValue("string", "app_name", "Unlit (debug)")
         }
         release {
-            resValue("string", "app_name", "Unlit")
+            // Premium test branch: installs beside the real Unlit, with its own data.
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            resValue("string", "app_name", "Unlit Test")
             signingConfig = if (keystoreFile != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }

@@ -1,6 +1,10 @@
 package com.unlit.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -114,10 +118,20 @@ fun Screen(
     }
 }
 
+/** A calm placeholder while numbers load: soft shapes where the content will be, no spinner. */
 @Composable
 fun Loading() {
-    Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = T.p.accent, strokeWidth = 1.5.dp, modifier = Modifier.size(28.dp))
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "loading")
+    val a by t.animateFloat(
+        0.35f, 0.7f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "pulse",
+    )
+    val c = T.p.selected
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.fillMaxWidth(0.55f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(c.copy(alpha = a)))
+        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(c.copy(alpha = a)))
+        Box(Modifier.fillMaxWidth(0.8f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(c.copy(alpha = a)))
     }
 }
 
@@ -130,7 +144,7 @@ fun HDivider(color: Color = T.p.divider) {
 fun IconBtn(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color = T.p.icon, enabled: Boolean = true) {
     Box(
         Modifier.size(44.dp).clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .press(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -154,7 +168,7 @@ fun Section(title: String, trailing: String? = null, content: @Composable Column
 /** Label on the left, value in mono on the right, divider below. Tappable when [onClick] is set. */
 @Composable
 fun ValueRow(title: String, value: String, sub: String? = null, valueColor: Color = T.p.muted, onClick: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.press(onClick = onClick) else Modifier)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = T.row, color = T.p.fg)
@@ -173,7 +187,7 @@ fun ValueRow(title: String, value: String, sub: String? = null, valueColor: Colo
 
 @Composable
 fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable { onChange(!checked) }) {
+    Column(Modifier.fillMaxWidth().press(role = Role.Switch, haptic = true) { onChange(!checked) }) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = T.row, color = T.p.fg)
@@ -199,21 +213,28 @@ fun Metrics(vararg items: Triple<String, String, Color?>) {
     }
 }
 
-/** "More detail": closed by default, so screens stay simple until you ask for more. */
+/** "More detail": a quiet pill, closed by default, so screens stay simple until you ask for more. */
 @Composable
 fun Expander(title: String = "More detail", content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable(title) { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 90f else 0f, label = "chevron")
-    Column(Modifier.fillMaxWidth()) {
+    val turn by animateFloatAsState(if (open) 90f else 0f, Feel.spec(), label = "chevron")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }
+            Modifier.clip(RoundedCornerShape(999.dp)).border(1.dp, T.p.menuBorder, RoundedCornerShape(999.dp))
+                .press(role = Role.Button, haptic = true) { open = !open }
+                .heightIn(min = 40.dp).padding(horizontal = 16.dp)
                 .semantics { stateDescription = if (open) "Open" else "Closed" },
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(title, style = T.button, color = T.p.accent, modifier = Modifier.weight(1f))
-            Icon(UI.Chevron, null, tint = T.p.accent, modifier = Modifier.size(14.dp).rotate(turn))
+            Text(if (open) "Less detail" else title, style = T.row, color = T.p.fg)
+            Icon(UI.Chevron, null, tint = T.p.muted, modifier = Modifier.size(14.dp).rotate(turn))
         }
-        AnimatedVisibility(open) {
+        AnimatedVisibility(
+            open,
+            enter = expandVertically(Feel.spec()) + fadeIn(Feel.spec()),
+            exit = shrinkVertically(Feel.spec()) + fadeOut(Feel.spec()),
+        ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp), content = content)
         }
     }
@@ -222,11 +243,11 @@ fun Expander(title: String = "More detail", content: @Composable ColumnScope.() 
 /** Unutma's switch: accent track, dark knob. */
 @Composable
 fun MiniSwitch(checked: Boolean, onChange: (Boolean) -> Unit, description: String) {
-    val x by animateDpAsState(if (checked) 21.dp else 3.dp, label = "knob")
+    val x by animateDpAsState(if (checked) 21.dp else 3.dp, Feel.spec(), label = "knob")
     Box(
         Modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp))
             .background(if (checked) T.p.accent else T.p.track)
-            .clickable(role = Role.Switch) { onChange(!checked) }
+            .press(role = Role.Switch, haptic = true) { onChange(!checked) }
             .semantics { contentDescription = description },
     ) {
         Box(Modifier.offset(x = x, y = 3.dp).size(20.dp).clip(CircleShape).background(if (checked) T.p.onAccent else T.p.bg))
@@ -242,7 +263,7 @@ fun <V> Segmented(options: List<Pair<V, String>>, selected: V?, onSelect: (V) ->
             val sel = value == selected
             Box(
                 Modifier.weight(1f).height(40.dp).background(if (sel) T.p.selected else Color.Transparent)
-                    .clickable(role = Role.RadioButton) { onSelect(value) },
+                    .press(role = Role.RadioButton, haptic = true) { onSelect(value) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -254,19 +275,22 @@ fun <V> Segmented(options: List<Pair<V, String>>, selected: V?, onSelect: (V) ->
     }
 }
 
+/** Accent colours as full circles; the chosen one gets a ring around it. */
 @Composable
 fun SwatchRow(selected: String, onSelect: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    val h = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         ACCENTS.forEach { sw ->
             val sel = sw.key == selected
+            val c = sw.on(T.p.isDark)
             Box(
-                Modifier.size(32.dp).clip(CircleShape)
-                    .then(if (sel) Modifier.border(1.dp, T.p.fg, CircleShape) else Modifier)
-                    .clickable(role = Role.RadioButton) { onSelect(sw.key) }
+                Modifier.size(40.dp).clip(CircleShape)
+                    .then(if (sel) Modifier.border(2.dp, c, CircleShape) else Modifier)
+                    .clickable(role = Role.RadioButton) { Feel.tick(h); onSelect(sw.key) }
                     .semantics { contentDescription = sw.name },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(20.dp).clip(CircleShape).background(sw.on(T.p.isDark)))
+                Box(Modifier.size(if (sel) 30.dp else 34.dp).clip(CircleShape).background(c))
             }
         }
     }
@@ -411,7 +435,7 @@ fun <V> OptionDialog(title: String, options: List<Pair<V, String>>, selected: V?
     UDialog(onDismiss, title) {
         options.forEach { (value, label) ->
             Row(
-                Modifier.fillMaxWidth().height(48.dp).clickable { onPick(value); onDismiss() }.padding(horizontal = 20.dp),
+                Modifier.fillMaxWidth().height(48.dp).press(role = Role.RadioButton, haptic = true) { onPick(value); onDismiss() }.padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, style = T.row, color = if (value == selected) T.p.fg else T.p.body, modifier = Modifier.weight(1f))
@@ -424,7 +448,7 @@ fun <V> OptionDialog(title: String, options: List<Pair<V, String>>, selected: V?
 @Composable
 fun TextButtonU(text: String, onClick: () -> Unit, color: Color = T.p.accent, enabled: Boolean = true) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).press(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = T.button, color = if (enabled) color else T.p.faint) }
 }
@@ -433,9 +457,9 @@ fun TextButtonU(text: String, onClick: () -> Unit, color: Color = T.p.accent, en
 @Composable
 fun WideButton(text: String, onClick: () -> Unit, filled: Boolean = false, enabled: Boolean = true) {
     Box(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp))
-            .then(if (filled && enabled) Modifier.background(T.p.accent) else Modifier.border(1.dp, T.p.menuBorder, RoundedCornerShape(12.dp)))
-            .clickable(enabled = enabled, onClick = onClick),
+        Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp))
+            .then(if (filled && enabled) Modifier.background(T.p.accent) else Modifier.border(1.dp, T.p.menuBorder, RoundedCornerShape(25.dp)))
+            .press(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = T.button, color = when { !enabled -> T.p.faint; filled -> T.p.onAccent; else -> T.p.fg })

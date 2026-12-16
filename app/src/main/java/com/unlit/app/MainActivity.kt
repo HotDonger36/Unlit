@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.unlit.app.widget.Widgets
+import com.unlit.app.ui.components.press
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -157,7 +158,7 @@ private fun AppNav(refresh: Int, open: String?) {
             TABS.forEach { t ->
                 val on = route == t.route
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { go(t.route) }.semantics { selected = on },
+                    Modifier.weight(1f).fillMaxHeight().press(role = Role.Tab, haptic = !on) { go(t.route) }.semantics { selected = on },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {

@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** European formats: 24 h clock, day before month, "2 h 45" durations. */
+/** European formats: 24 h clock, day before month, "2h 45" durations. */
 object Fmt {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
@@ -23,7 +23,7 @@ object Fmt {
         if (m < 60) return "$m min"
         val h = m / 60
         val mm = m % 60
-        return "$h h " + mm.toString().padStart(2, '0')
+        return "${h}h " + mm.toString().padStart(2, '0')
     }
 
     fun time(ms: Long): String = Instant.ofEpochMilli(ms).atZone(zone).format(time)

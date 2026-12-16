@@ -41,6 +41,10 @@ class Prefs(context: Context) {
         private set
     var sleepTo by mutableStateOf(sp.getInt("sleepTo", 7 * 60))
         private set
+    var haptics by mutableStateOf(sp.getBoolean("haptics", true))
+        private set
+    var reduceMotion by mutableStateOf(sp.getBoolean("reduceMotion", false))
+        private set
     var preciseBattery by mutableStateOf(sp.getBoolean("preciseBattery", false))
         private set
     var onboarded by mutableStateOf(sp.getBoolean("onboarded", false))
@@ -76,6 +80,8 @@ class Prefs(context: Context) {
     fun updateSleepAuto(on: Boolean) { sleepAuto = on; sp.edit().putBoolean("sleepAuto", on).apply() }
     fun updateSleepFrom(m: Int) { sleepFrom = m; sp.edit().putInt("sleepFrom", m).apply() }
     fun updateSleepTo(m: Int) { sleepTo = m; sp.edit().putInt("sleepTo", m).apply() }
+    fun updateHaptics(on: Boolean) { haptics = on; sp.edit().putBoolean("haptics", on).apply() }
+    fun updateReduceMotion(on: Boolean) { reduceMotion = on; sp.edit().putBoolean("reduceMotion", on).apply() }
     fun updatePreciseBattery(on: Boolean) { preciseBattery = on; sp.edit().putBoolean("preciseBattery", on).apply() }
     fun setOnboarded() { onboarded = true; sp.edit().putBoolean("onboarded", true).apply() }
 

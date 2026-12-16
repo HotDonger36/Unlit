@@ -34,6 +34,7 @@ val ACCENTS: List<Swatch> = listOf(
     Swatch("BLUE", "Blue", Color(0xFF6CB4FF), Color(0xFF1F67C2)),
     Swatch("CORAL", "Coral", Color(0xFFFF8C7A), Color(0xFFBC3F2B)),
     Swatch("PINK", "Pink", Color(0xFFF28BBD), Color(0xFFB2326C)),
+    Swatch("RED", "Red", Color(0xFFFF5A5F), Color(0xFFC62828)),
 )
 
 fun swatch(key: String?): Swatch = ACCENTS.firstOrNull { it.key == key } ?: ACCENTS[0]
