@@ -20,7 +20,7 @@ object Fmt {
 
     fun dur(ms: Long): String {
         val m = (ms / 60_000.0).roundToInt()
-        if (m < 60) return "$m min"
+        if (m < 60) return "$m\u2009min"
         val h = m / 60
         val mm = m % 60
         return "${h}h\u2009" + mm.toString().padStart(2, '0')

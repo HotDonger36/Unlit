@@ -158,7 +158,7 @@ private fun AppNav(refresh: Int, open: String?) {
             TABS.forEach { t ->
                 val on = route == t.route
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().press(role = Role.Tab, haptic = !on) { go(t.route) }.semantics { selected = on },
+                    Modifier.weight(1f).fillMaxHeight().press(role = Role.Tab, haptic = !on, padX = (-14).dp, padY = (-6).dp) { go(t.route) }.semantics { selected = on },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {

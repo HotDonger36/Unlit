@@ -111,9 +111,6 @@ fun TodayScreen(
             firstDay = repo.day(today.minusDays(1)).sessions.isEmpty() && week.isEmpty(),
         )
     }
-    // A live clock for the date line, ticking each minute.
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(60_000L - now % 60_000L); now = System.currentTimeMillis() } }
 
     Screen(actions = {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -121,7 +118,6 @@ fun TodayScreen(
             IconBtn(UI.Sliders, "Settings", onSettings)
         }
     }) {
-        Text("${Fmt.longDate(today).replace(",", "")} · ${Fmt.time(now)}", style = T.rowSub, color = T.p.muted)
         if (data == null) { Loading(); return@Screen }
         val day = data.day
 

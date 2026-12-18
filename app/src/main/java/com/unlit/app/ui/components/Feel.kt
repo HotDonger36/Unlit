@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,6 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -54,6 +59,9 @@ fun Modifier.press(
     enabled: Boolean = true,
     role: Role? = null,
     haptic: Boolean = false,
+    // How far the rounded shade reaches past the element; negative keeps it inside.
+    padX: Dp = 10.dp,
+    padY: Dp = 4.dp,
     onClick: () -> Unit,
 ): Modifier {
     val src = remember { MutableInteractionSource() }
@@ -65,9 +73,25 @@ fun Modifier.press(
     )
     val h = LocalHapticFeedback.current
     val shade = T.p.selected
+    val alpha by animateFloatAsState(
+        if (pressed) 1f else 0f,
+        if (reduce) snap() else tween(100, easing = LinearOutSlowInEasing), label = "shade",
+    )
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .background(if (pressed) shade else Color.Transparent)
+        // A rounded shade that reaches a little past the content, so it never hugs the letters.
+        .drawBehind {
+            if (alpha > 0f) {
+                val px = padX.toPx()
+                val py = padY.toPx()
+                drawRoundRect(
+                    color = shade.copy(alpha = shade.alpha * alpha),
+                    topLeft = Offset(-px, -py),
+                    size = Size(size.width + 2 * px, size.height + 2 * py),
+                    cornerRadius = CornerRadius(12.dp.toPx()),
+                )
+            }
+        }
         .clickable(interactionSource = src, indication = null, enabled = enabled, role = role) {
             if (haptic) Feel.tick(h)
             onClick()

@@ -264,7 +264,7 @@ fun <V> Segmented(options: List<Pair<V, String>>, selected: V?, onSelect: (V) ->
             val sel = value == selected
             Box(
                 Modifier.weight(1f).height(40.dp).background(if (sel) T.p.selected else Color.Transparent)
-                    .press(role = Role.RadioButton, haptic = true) { onSelect(value) },
+                    .press(role = Role.RadioButton, haptic = true, padX = (-4).dp, padY = (-4).dp) { onSelect(value) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -436,7 +436,7 @@ fun <V> OptionDialog(title: String, options: List<Pair<V, String>>, selected: V?
     UDialog(onDismiss, title) {
         options.forEach { (value, label) ->
             Row(
-                Modifier.fillMaxWidth().height(48.dp).press(role = Role.RadioButton, haptic = true) { onPick(value); onDismiss() }.padding(horizontal = 20.dp),
+                Modifier.fillMaxWidth().height(48.dp).press(role = Role.RadioButton, haptic = true, padX = (-8).dp, padY = 0.dp) { onPick(value); onDismiss() }.padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, style = T.row, color = if (value == selected) T.p.fg else T.p.body, modifier = Modifier.weight(1f))
