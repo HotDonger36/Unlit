@@ -197,9 +197,9 @@ fun TimelineScreen(
                     val level = data.track.levelAt(msAt(h))
                     val py = if (level != null) y(level) else (top + graphH) / 2
                     drawLine(dotColor.copy(alpha = 0.35f), Offset(px, top), Offset(px, size.height), 1.dp.toPx())
-                    drawCircle(bg, 9.dp.toPx(), Offset(px, py))
-                    drawCircle(dotColor, 7.dp.toPx(), Offset(px, py))
-                    drawCircle(accent, 3.dp.toPx(), Offset(px, py))
+                    drawCircle(bg, 6.5.dp.toPx(), Offset(px, py))
+                    drawCircle(dotColor, 5.dp.toPx(), Offset(px, py))
+                    drawCircle(accent, 2.dp.toPx(), Offset(px, py))
                 }
             }
             Box(Modifier.padding(end = labelW)) { HourAxis() }

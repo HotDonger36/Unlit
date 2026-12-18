@@ -43,17 +43,20 @@ import com.unlit.app.ui.theme.T
 import java.time.LocalDate
 
 @Composable
-fun AppsScreen(refresh: Int, onBattery: () -> Unit) {
+fun AppsScreen(refresh: Int, onBattery: () -> Unit, day: LocalDate? = null, onBack: (() -> Unit)? = null) {
     val app = TrackerApp.instance
     val repo = app.repo
     val today = Days.today()
-    var mode by remember { mutableIntStateOf(0) }
-    var custom by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
+    // Opened for one day (from Battery's biggest drain): show that day.
+    var mode by remember { mutableIntStateOf(if (day != null) 4 else 0) }
+    var custom by remember { mutableStateOf(day?.let { it to it }) }
+    val firstDay = remember { repo.db.oldest()?.let { Days.of(it) } ?: today }
     var picking by remember { mutableStateOf(false) }
     val (from, to) = when (mode) {
         0 -> today to today
         1 -> today.minusDays(6) to today
         2 -> today.minusDays(29) to today
+        3 -> minOf(firstDay, today) to today
         else -> custom ?: (today to today)
     }
     val data = rememberLoad(refresh, from, to) {
@@ -61,18 +64,23 @@ fun AppsScreen(refresh: Int, onBattery: () -> Unit) {
         val unplug = repo.battery(Days.start(today.minusDays(2)), now).lastUnplug(now)
         Triple(repo.apps(from, to), BatterySampler.read(app), unplug)
     }
-    if (picking) RangePickerDialog(onDismiss = { picking = false }, onPick = { a, b -> custom = a to b; mode = 3; picking = false })
+    if (picking) RangePickerDialog(onDismiss = { picking = false }, onPick = { a, b -> custom = a to b; mode = 4; picking = false })
     val days = to.toEpochDay() - from.toEpochDay() + 1
 
-    Screen(title = "Apps") {
-        Segmented(listOf(0 to "Today", 1 to "7 days", 2 to "30 days", 3 to "Custom"), mode) { if (it == 3) picking = true else mode = it }
+    Screen(title = "Apps", onBack = onBack) {
+        Segmented(listOf(0 to "Today", 1 to "Week", 2 to "Month", 3 to "All", 4 to "Pick"), mode) { if (it == 4) picking = true else mode = it }
         if (data == null) { Loading(); return@Screen }
         val (sum, now, unplug) = data
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(Fmt.dur(if (days > 1) sum.phoneMs / days else sum.phoneMs), style = T.hero, color = T.p.fg)
             Text(
-                if (days > 1) "on your phone a day, ${Fmt.range(from, to)}" else "on your phone today",
+                when {
+                    mode == 3 -> "on your phone a day, since ${Fmt.dayMonth(from)}"
+                    days > 1 -> "on your phone a day, ${Fmt.range(from, to)}"
+                    from == today -> "on your phone today"
+                    else -> "on your phone, ${Fmt.longDate(from)}"
+                },
                 style = T.row, color = T.p.muted,
             )
         }

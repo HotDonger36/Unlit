@@ -39,5 +39,6 @@ object UI {
     /** Timeline: a bar with a cursor. */
     val Timeline = icon("timeline", 1.6f, listOf(rect(3f, 9f, 18f, 6f, 2f), "M14 5v14"))
     /** Apps: four squares. */
+    val Battery = icon("battery", 1.6f, listOf(rect(3f, 7f, 16f, 10f, 2.5f), "M21 10.5v3", "M6.5 10.5v3"))
     val Apps = icon("apps", 1.6f, listOf(rect(4f, 4f, 6.5f, 6.5f, 1.5f), rect(13.5f, 4f, 6.5f, 6.5f, 1.5f), rect(4f, 13.5f, 6.5f, 6.5f, 1.5f), rect(13.5f, 13.5f, 6.5f, 6.5f, 1.5f)))
 }

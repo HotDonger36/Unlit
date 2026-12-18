@@ -75,7 +75,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 /** Three tabs, like Unutma. Everything else opens from Today. */
 private val TABS = listOf(
     Tab("today", "Today", UI.Today),
-    Tab("timeline", "Timeline", UI.Timeline),
+    Tab("battery", "Battery", UI.Battery),
     Tab("apps", "Apps", UI.Apps),
 )
 
@@ -132,23 +132,27 @@ private fun AppNav(refresh: Int, open: String?) {
                     TodayScreen(
                         refresh,
                         onSettings = { nav.navigate("settings") },
-                        onTimeline = { go("timeline") },
+                        onTimeline = { nav.navigate("timeline") },
                         onNight = { nav.navigate("night") },
                         onInsights = { nav.navigate("insights") },
                         onHistory = { nav.navigate("history") },
-                        onBattery = { nav.navigate("battery") },
+                        onBattery = { go("battery") },
                     )
                 }
-                composable("timeline") { TimelineScreen(refresh, null, onHistory = { nav.navigate("history") }, onBack = null) }
+                composable("timeline") { TimelineScreen(refresh, null, onHistory = { nav.navigate("history") }, onBack = back) }
                 composable("day/{date}", arguments = listOf(navArgument("date") { type = NavType.StringType })) { e ->
                     val d = LocalDate.parse(e.arguments?.getString("date"))
                     TimelineScreen(refresh, d, onHistory = back, onBack = back)
                 }
-                composable("apps") { AppsScreen(refresh, onBattery = { nav.navigate("battery") }) }
+                composable("apps") { AppsScreen(refresh, onBattery = { go("battery") }) }
+                composable("apps/{date}", arguments = listOf(navArgument("date") { type = NavType.StringType })) { e ->
+                    val d = LocalDate.parse(e.arguments?.getString("date"))
+                    AppsScreen(refresh, onBattery = back, day = d, onBack = back)
+                }
                 composable("night") { NightScreen(refresh, onBack = back) }
                 composable("insights") { InsightsScreen(refresh, onBack = back) }
                 composable("history") { HistoryScreen(refresh, onBack = back, onOpenDay = { nav.navigate("day/$it") }) }
-                composable("battery") { BatteryScreen(refresh, onBack = back, onApps = { nav.navigate("apps") }) }
+                composable("battery") { BatteryScreen(refresh, onBack = null, onApps = { d -> nav.navigate("apps/$d") }) }
                 composable("settings") { SettingsScreen(onBack = back, onLeaderboard = { nav.navigate("leaderboard") }) }
                 composable("leaderboard") { LeaderboardScreen(onBack = back) }
             }

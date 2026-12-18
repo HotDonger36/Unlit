@@ -1,5 +1,10 @@
 package com.unlit.app.ui.screens
 
+import com.unlit.app.ui.components.Segmented
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,10 +61,16 @@ import kotlin.math.roundToInt
 @Composable
 fun InsightsScreen(refresh: Int, onBack: () -> Unit) {
     val repo = TrackerApp.instance.repo
-    val w = rememberLoad(refresh) { repo.weekly() }
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    val span: Int? = when (mode) { 0 -> 7; 1 -> 30; else -> null }
+    val w = rememberLoad(refresh, mode) { repo.weekly(span) }
     Screen(title = "This week", onBack = onBack) {
+        Segmented(listOf(0 to "7 days", 1 to "30 days", 2 to "All time"), mode) { mode = it }
         if (w == null) { Loading(); return@Screen }
-        Text("Your last 7 days, ready to share", style = T.rowSub, color = T.p.muted)
+        Text(
+            when (span) { 7 -> "Your last 7 days, ready to share"; null -> "Every day Unlit has seen, ready to share"; else -> "Your last $span days, ready to share" },
+            style = T.rowSub, color = T.p.muted,
+        )
         if (w.totalPickups == 0) {
             Text("Your first weekly summary arrives after a full day of data.", style = T.row, color = T.p.fg)
             return@Screen
@@ -115,7 +126,7 @@ fun InsightsScreen(refresh: Int, onBack: () -> Unit) {
         }
         if (w.firstApps.isNotEmpty()) {
             Expander("First app after a pickup") {
-                Section("Out of ${w.totalPickups} pickups") {
+                Section(if (w.span == 7) "Out of ${w.firstAppPickups} pickups" else "Out of ${w.firstAppPickups} pickups in the last 7 days") {
                     w.firstApps.forEachIndexed { i, f ->
                         ListRow("${i + 1}", f.label, null, "${(f.share * 100).roundToInt()}%", bar = f.share.toFloat())
                     }
@@ -169,18 +180,21 @@ private fun WeekCard(w: WeeklyInsight) {
             Text("${Fmt.shortDate(Days.of(w.from))} to ${Fmt.shortDate(Days.of(w.to))}".uppercase(), style = T.monoSmall, color = Color(0xFF8A8A8A))
         }
         Spacer(Modifier.height(26.dp))
-        Text("This week you were away", style = T.row, color = Color(0xFF8A8A8A))
+        Text(when (w.span) { 7 -> "This week you were away"; null -> "Since you started, you were away"; else -> "In ${w.span} days you were away" }, style = T.row, color = Color(0xFF8A8A8A))
         Text(Fmt.dur(w.totalAwayMs), style = T.hero.copy(fontSize = 50.sp), color = Color(0xFFEDEDED))
         val prev = w.prevTotalAwayMs
         if (prev != null) {
             val d = w.totalAwayMs - prev
-            Text("${Fmt.dur(abs(d))} ${if (d >= 0) "more" else "less"} than last week", style = T.row, color = accent)
+            Text("${Fmt.dur(abs(d))} ${if (d >= 0) "more" else "less"} than ${if (w.span == 7) "last week" else "the ${w.span} days before"}", style = T.row, color = accent)
         }
         Spacer(Modifier.height(26.dp))
-        val max = (w.awayByDay.maxOfOrNull { it.second } ?: 1L).coerceAtLeast(1L)
-        Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            w.awayByDay.forEachIndexed { i, (day, ms) ->
-                val last = i == w.awayByDay.lastIndex
+        // Up to 30 bars: longer spans are grouped, each bar the average day of its group.
+        val bars = bucket(w.awayByDay, 30)
+        val max = (bars.maxOfOrNull { it.second } ?: 1L).coerceAtLeast(1L)
+        val daily = bars.size <= 7
+        Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(if (daily) 8.dp else 3.dp)) {
+            bars.forEachIndexed { i, (day, ms) ->
+                val last = i == bars.lastIndex
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         Box(
@@ -188,7 +202,7 @@ private fun WeekCard(w: WeeklyInsight) {
                                 .background(if (last) Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.35f), accent)) else Brush.verticalGradient(listOf(barC, barC)))
                         )
                     }
-                    Text(Fmt.weekday(Days.of(day)).take(1), style = T.monoSmall, color = Color(0xFF5A5A5A))
+                    if (daily) Text(Fmt.weekday(Days.of(day)).take(1), style = T.monoSmall, color = Color(0xFF5A5A5A))
                 }
             }
         }
@@ -201,9 +215,16 @@ private fun WeekCard(w: WeeklyInsight) {
                 Text("longest break", style = T.rowSub, color = Color(0xFF8A8A8A))
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(w.calmestDay?.let { Fmt.weekday(Days.of(it)) } ?: "-", style = T.number.copy(fontSize = 22.sp, fontWeight = FontWeight.Light), color = Color(0xFFEDEDED))
+                Text(w.calmestDay?.let { if (w.span == 7) Fmt.weekday(Days.of(it)) else Fmt.shortDate(Days.of(it)) } ?: "-", style = T.number.copy(fontSize = 22.sp, fontWeight = FontWeight.Light), color = Color(0xFFEDEDED))
                 Text("calmest day", style = T.rowSub, color = Color(0xFF8A8A8A))
             }
         }
     }
+}
+
+/** Groups days into at most [n] bars, each the average of its days. */
+private fun bucket(days: List<Pair<Long, Long>>, n: Int): List<Pair<Long, Long>> {
+    if (days.size <= n) return days
+    val size = (days.size + n - 1) / n
+    return days.chunked(size).map { c -> c.last().first to c.sumOf { it.second } / c.size }
 }

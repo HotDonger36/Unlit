@@ -85,7 +85,6 @@ fun NightScreen(refresh: Int, onBack: () -> Unit) {
         }
         Column {
             HDivider()
-            ValueRow("Total sleep", sleep?.let { Fmt.dur(it.ms) } ?: "-", "From put down to first pickup")
             ValueRow("Put down", sleep?.let { Fmt.time(it.start) } ?: "-")
             val checks = r.sessions.filter { sleep != null && it.start >= sleep.start && it.start < sleep.end }
             ValueRow(

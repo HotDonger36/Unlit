@@ -205,12 +205,17 @@ class Repository(context: Context) {
 
     // ---------- Weekly insight ----------
 
-    fun weekly(): WeeklyInsight {
+    /** A summary of the last [span] full days (7 or 30), or of every day Unlit has (null). */
+    fun weekly(span: Int? = 7): WeeklyInsight {
         val today = Days.today()
         val to = today.minusDays(1)
-        val from = to.minusDays(6)
+        val firstDay = db.oldest()?.let { Days.of(it) } ?: to
+        val from = if (span == null) minOf(firstDay, to) else to.minusDays(span - 1L)
+        val length = to.toEpochDay() - from.toEpochDay() + 1
         val week = days(from, to).filter { it.sessions.isNotEmpty() }
-        val prev = days(from.minusDays(7), from.minusDays(1)).filter { it.sessions.isNotEmpty() }
+        val prev = if (span == null) emptyList() else days(from.minusDays(length), from.minusDays(1)).filter { it.sessions.isNotEmpty() }
+        // Which app comes first after a pickup: Android keeps that detail for about a week.
+        val recentFirst = week.takeLast(7)
 
         val avg = if (week.isEmpty()) 0L else week.sumOf { it.phoneMs } / week.size
         val prevAvg = if (prev.size >= 3) prev.sumOf { it.phoneMs } / prev.size else null
@@ -225,7 +230,7 @@ class Repository(context: Context) {
         val firstCounts = HashMap<String, Int>()
         var quick = 0
         var topPkgPickups = 0
-        for (d in week) for (s in d.sessions) {
+        for (d in recentFirst) for (s in d.sessions) {
             val p = firstApp(s) ?: continue
             firstCounts[p] = (firstCounts[p] ?: 0) + 1
         }
@@ -235,7 +240,7 @@ class Repository(context: Context) {
         val otherCount = sorted.drop(4).sumOf { it.value }
         val firstApps = if (otherCount > 0) top4 + FirstAppShare("Other", otherCount, otherCount.toDouble() / totalFirst) else top4
         val topPkg = sorted.firstOrNull()?.key
-        if (topPkg != null) for (d in week) for (s in d.sessions) if (firstApp(s) == topPkg) {
+        if (topPkg != null) for (d in recentFirst) for (s in d.sessions) if (firstApp(s) == topPkg) {
             topPkgPickups++
             if (s.ms < 2 * 60_000) quick++
         }
@@ -254,7 +259,7 @@ class Repository(context: Context) {
             heaviestDay = heavy?.dayStart, heaviestLateShare = lateShare,
             pickupsPerDay = if (week.isEmpty()) 0.0 else pickups.toDouble() / week.size,
             prevPickupsPerDay = if (prev.size >= 3) prev.sumOf { it.pickups }.toDouble() / prev.size else null,
-            firstApps = firstApps, totalPickups = pickups,
+            firstApps = firstApps, totalPickups = pickups, firstAppPickups = totalFirst, span = span,
             quickReturnShare = if (topPkgPickups >= 5) quick.toDouble() / topPkgPickups else null,
             avgFreeNightMs = if (nights.size >= 2) nights.average().toLong() else null,
             chargeTip = chargeTip(today),

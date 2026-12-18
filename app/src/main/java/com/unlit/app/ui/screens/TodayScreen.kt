@@ -241,7 +241,6 @@ fun TodayScreen(
             ValueRow("Night report", data.night.freeNight?.let { Fmt.dur(it.ms) } ?: "-", "Phone-free in your last sleep", valueColor = T.p.away, onClick = onNight)
             ValueRow("This week", data.weekAvg?.let { Fmt.dur(it) } ?: "-", "Average on phone a day", onClick = onInsights)
             ValueRow("History", "", "Day by day", onClick = onHistory)
-            ValueRow("Battery", data.batteryNow?.let { "$it%" } ?: "-", "Level through the day", onClick = onBattery)
             ValueRow("Timeline", "", "Every pickup and put-down", onClick = onTimeline)
         }
     }

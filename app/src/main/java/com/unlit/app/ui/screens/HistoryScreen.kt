@@ -48,9 +48,11 @@ fun HistoryScreen(refresh: Int, onBack: () -> Unit, onOpenDay: (LocalDate) -> Un
     var mode by remember { mutableIntStateOf(0) }
     var custom by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     var picking by remember { mutableStateOf(false) }
+    val firstDay = remember { repo.db.oldest()?.let { Days.of(it) } ?: today }
     val (from, to) = when (mode) {
         0 -> today.minusDays(6) to today
         1 -> today.minusDays(29) to today
+        2 -> minOf(firstDay, today.minusDays(6)) to today
         else -> custom ?: (today.minusDays(6) to today)
     }
     val length = (to.toEpochDay() - from.toEpochDay() + 1)
@@ -60,12 +62,12 @@ fun HistoryScreen(refresh: Int, onBack: () -> Unit, onOpenDay: (LocalDate) -> Un
 
     if (picking) RangePickerDialog(
         onDismiss = { picking = false },
-        onPick = { a, b -> custom = a to b; mode = 2; picking = false },
+        onPick = { a, b -> custom = a to b; mode = 3; picking = false },
     )
 
     Screen(title = "History", onBack = onBack) {
-        Segmented(listOf(0 to "7 days", 1 to "30 days", 2 to "Custom"), mode) {
-            if (it == 2) picking = true else mode = it
+        Segmented(listOf(0 to "7 days", 1 to "30 days", 2 to "All time", 3 to "Pick"), mode) {
+            if (it == 3) picking = true else mode = it
         }
         if (data == null) { Loading(); return@Screen }
         val (days, prev) = data
@@ -154,7 +156,8 @@ fun RangePickerDialog(onDismiss: () -> Unit, onPick: (LocalDate, LocalDate) -> U
         },
         dismissButton = { TextButtonU("Cancel", onDismiss, color = T.p.muted) },
     ) {
-        androidx.compose.material3.DateRangePicker(state = state, modifier = Modifier.weight(1f))
+        // No "Select dates" title: the dialog's buttons already say what it does.
+        androidx.compose.material3.DateRangePicker(state = state, modifier = Modifier.weight(1f), title = null)
     }
 }
 

@@ -100,4 +100,8 @@ data class WeeklyInsight(
     val longestBreakMs: Long = 0,
     /** The day with the least phone time. */
     val calmestDay: Long? = null,
+    /** Pickups counted for "first app after a pickup" (the last 7 days at most). */
+    val firstAppPickups: Int = 0,
+    /** 7 or 30 days, or null for all time. */
+    val span: Int? = 7,
 )

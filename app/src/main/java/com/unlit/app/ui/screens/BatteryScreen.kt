@@ -1,6 +1,15 @@
 package com.unlit.app.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.unlit.app.ui.components.Feel
+import com.unlit.app.ui.components.TextButtonU
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +52,7 @@ import com.unlit.app.ui.components.rememberLoad
 import com.unlit.app.ui.theme.T
 
 @Composable
-fun BatteryScreen(refresh: Int, onBack: () -> Unit, onApps: () -> Unit) {
+fun BatteryScreen(refresh: Int, onBack: (() -> Unit)?, onApps: (java.time.LocalDate) -> Unit) {
     val repo = TrackerApp.instance.repo
     val today = Days.today()
     var date by remember { mutableStateOf(today) }
@@ -53,6 +62,9 @@ fun BatteryScreen(refresh: Int, onBack: () -> Unit, onApps: () -> Unit) {
         Triple(day, repo.battery(day.dayStart, Days.end(date)), repo.apps(date, date))
     }
     if (picking) RangePickerDialog(onDismiss = { picking = false }, onPick = { a, _ -> date = a; picking = false })
+    // Two dots on the graph mark a period to measure, as on the Timeline. None picked: the whole day.
+    var range by remember(date) { mutableStateOf<Pair<Float, Float>?>(null) }
+    val haptics = LocalHapticFeedback.current
 
     Screen(title = "Battery", onBack = onBack) {
         Text(Fmt.longDate(date), style = T.mono, color = T.p.muted)
@@ -88,8 +100,57 @@ fun BatteryScreen(refresh: Int, onBack: () -> Unit, onApps: () -> Unit) {
         val labelColor = T.p.faint
         val measurer = rememberTextMeasurer()
         val chargeSpans = track.chargingSpans(day.dayStart, day.end)
+        val maxHour = if (day.isToday) Days.hourOf(date, day.end) else 24f
+        fun msAt(h: Float) = day.dayStart + (h * 3_600_000L).toLong()
+        val (startH, endH) = range ?: (0f to maxHour)
+        val dotColor = T.p.fg
+        val bg = T.p.bg
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                val la = track.levelAt(msAt(startH))
+                val lb = track.levelAt(msAt(endH))
+                val change = if (la != null && lb != null) (lb - la).roundToInt() else null
+                Text(
+                    "${Fmt.time(msAt(startH))} to ${if (day.isToday && endH >= maxHour - 0.01f) "now" else Fmt.time(msAt(endH))}" +
+                        (change?.let { " · ${if (it > 0) "+" else ""}$it%" } ?: ""),
+                    style = T.number, color = T.p.fg,
+                )
+                Text("Drag either dot to measure a period", style = T.rowSub, color = T.p.muted)
+            }
+            if (range != null) TextButtonU("Whole day", { range = null })
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+            Canvas(
+                Modifier.fillMaxWidth().height(180.dp).pointerInput(date, maxHour) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        val w = size.width - 34.dp.toPx()
+                        fun hourAt(x: Float) = (x / w * 24f).coerceIn(0f, maxHour)
+                        val cur = range ?: (0f to maxHour)
+                        val h0 = hourAt(down.position.x)
+                        // The dot nearer the finger follows it; the other stays put.
+                        val handle = if (abs(h0 - cur.first) <= abs(h0 - cur.second)) 0 else 1
+                        Feel.tick(haptics)
+                        var lastHour = h0.toInt()
+                        fun move(h: Float) {
+                            if (h.toInt() != lastHour) { lastHour = h.toInt(); Feel.tick(haptics) }
+                            val c = range ?: (0f to maxHour)
+                            val gap = 0.25f
+                            range = if (handle == 0) h.coerceAtMost(c.second - gap).coerceAtLeast(0f) to c.second
+                            else c.first to h.coerceAtLeast(c.first + gap).coerceAtMost(maxHour)
+                        }
+                        move(h0)
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            move(hourAt(ch.position.x))
+                            ch.consume()
+                        }
+                    }
+                }
+            ) {
                 val labelW = 34.dp.toPx()
                 val w = size.width - labelW
                 val h = size.height
@@ -114,6 +175,23 @@ fun BatteryScreen(refresh: Int, onBack: () -> Unit, onApps: () -> Unit) {
                 drawPath(fill, line.copy(alpha = 0.12f))
                 drawPath(path, line, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 drawCircle(line, 3.5.dp.toPx(), Offset(x(now.time), y(now.level)))
+                // Dim outside the period, then the two small dots on the line.
+                val xa = startH / 24f * w
+                val xb = endH / 24f * w
+                if (range != null) {
+                    val shade = bg.copy(alpha = 0.65f)
+                    drawRect(shade, Offset(0f, 0f), Size(xa, h))
+                    drawRect(shade, Offset(xb, 0f), Size(w - xb, h))
+                }
+                for (hr in listOf(startH, endH)) {
+                    val px = hr / 24f * w
+                    val lv = track.levelAt(msAt(hr))
+                    val py = if (lv != null) h - h * lv.toFloat() / 100f else h / 2
+                    drawLine(dotColor.copy(alpha = 0.35f), Offset(px, 0f), Offset(px, h), 1.dp.toPx())
+                    drawCircle(bg, 6.5.dp.toPx(), Offset(px, py))
+                    drawCircle(dotColor, 5.dp.toPx(), Offset(px, py))
+                    drawCircle(line, 2.dp.toPx(), Offset(px, py))
+                }
             }
             // Charging marks under the graph.
             Canvas(Modifier.fillMaxWidth().height(3.dp)) {
@@ -128,16 +206,18 @@ fun BatteryScreen(refresh: Int, onBack: () -> Unit, onApps: () -> Unit) {
         val charged = chargeSpans.sumOf { (a, b) -> b - a }
         Column {
             HDivider()
-            Metrics(
-                Triple(Fmt.pct(apps.appsBattery), "Used by apps", null),
-                Triple(Fmt.pct(apps.idleBattery), "Idle drain", null),
-                Triple("%02d:%02d".format(charged / 3_600_000, charged / 60_000 % 60), "Charged", null),
-            )
-            Spacer(Modifier.height(12.dp))
+            // Same space above and below, so the figures sit in the middle of their band.
+            Box(Modifier.padding(vertical = 14.dp)) {
+                Metrics(
+                    Triple(Fmt.pct(apps.appsBattery), "Used by apps", null),
+                    Triple(Fmt.pct(apps.idleBattery), "Idle drain", null),
+                    Triple("%02d:%02d".format(charged / 3_600_000, charged / 60_000 % 60), "Charged", null),
+                )
+            }
             HDivider()
             val big = apps.apps.filter { it.label != "Lock screen and other" }.maxByOrNull { it.battery }
             if (big != null && big.battery >= 1) {
-                ValueRow("Biggest drain: ${big.label}", "", "${Fmt.pct(big.battery)} in ${Fmt.dur(big.ms)}", onClick = onApps)
+                ValueRow("Biggest drain: ${big.label}", "", "${Fmt.pct(big.battery)} in ${Fmt.dur(big.ms)}", onClick = { onApps(date) })
             }
         }
         if (chargeSpans.isNotEmpty()) Expander("Charging times") {
