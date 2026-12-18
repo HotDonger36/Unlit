@@ -112,6 +112,18 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".widget.OneWidgetReceiver"
+            android:exported="true"
+            android:label="Unlit phone time">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_one" />
+        </receiver>
+
+        <receiver
             android:name=".widget.RingWidgetReceiver"
             android:exported="true"
             android:label="Unlit ring">

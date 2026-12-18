@@ -104,22 +104,66 @@ private fun Header(right: String) {
     }
 }
 
-/** A ring drawn as a picture, since widgets can't draw arcs themselves. */
+/** The premium ring drawn as a picture (widgets can't draw arcs): soft glow, gradient arc, live dot at its end. */
 private fun ringBitmap(share: Float, color: Color): Bitmap {
-    val px = 300
-    val stroke = 22f
+    val px = 360
+    val stroke = 16f
+    val pad = 30f
     val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
-    val box = RectF(stroke / 2, stroke / 2, px - stroke / 2, px - stroke / 2)
+    val box = RectF(pad, pad, px - pad, px - pad)
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke }
-    p.color = TRACK.toArgb()
+    p.color = Color(0xFF1A1A1A).toArgb()
     c.drawArc(box, 0f, 360f, false, p)
-    if (share > 0f) {
-        p.color = color.toArgb()
+    val sweep = 360f * share.coerceIn(0f, 1f)
+    if (sweep > 0.5f) {
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = stroke * 1.7f; strokeCap = Paint.Cap.ROUND
+            this.color = color.copy(alpha = 0.45f).toArgb()
+            maskFilter = android.graphics.BlurMaskFilter(12f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        c.drawArc(box, -90f, sweep, false, glow)
+        val light = androidx.compose.ui.graphics.lerp(color, Color.White, 0.35f)
+        p.shader = android.graphics.LinearGradient(box.left, box.top, box.right, box.bottom, light.toArgb(), color.toArgb(), android.graphics.Shader.TileMode.CLAMP)
         p.strokeCap = Paint.Cap.ROUND
-        c.drawArc(box, -90f, 360f * share.coerceIn(0f, 1f), false, p)
+        c.drawArc(box, -90f, sweep, false, p)
+        val a = Math.toRadians((sweep - 90f).toDouble())
+        val r = box.width() / 2
+        val x = box.centerX() + r * Math.cos(a).toFloat()
+        val y = box.centerY() + r * Math.sin(a).toFloat()
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+        dot.color = BG.toArgb(); c.drawCircle(x, y, 15f, dot)
+        dot.style = Paint.Style.STROKE; dot.strokeWidth = 5f; dot.color = color.toArgb(); c.drawCircle(x, y, 15f, dot)
+        dot.style = Paint.Style.FILL; dot.color = Color.White.toArgb(); c.drawCircle(x, y, 5.5f, dot)
     }
     return bmp
+}
+
+// ---------- 0 · Phone time (1×1) ----------
+
+class OneWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val n = loadToday(withApps = false)
+        val a = accent()
+        provideContent {
+            Box(
+                GlanceModifier.fillMaxSize().background(BG).cornerRadius(20.dp).clickable(open(context, "today")),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(compact(n.phoneMs), style = mono(16, FG), maxLines = 1)
+                    Spacer(GlanceModifier.height(5.dp))
+                    Box(GlanceModifier.width(24.dp).height(2.dp).cornerRadius(1.dp).background(a)) {}
+                    Spacer(GlanceModifier.height(4.dp))
+                    Text("on phone", style = sans(9, MUTED), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+class OneWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = OneWidget()
 }
 
 // ---------- 1 · Ring (2×2): share of today on the phone ----------
@@ -133,10 +177,10 @@ class RingWidget : GlanceAppWidget() {
         provideContent {
             Card(GlanceModifier.clickable(open(context, "today"))) {
                 Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Image(ImageProvider(ring), contentDescription = null, modifier = GlanceModifier.size(124.dp))
+                    Image(ImageProvider(ring), contentDescription = null, modifier = GlanceModifier.size(140.dp))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Fmt.dur(n.phoneMs), style = mono(17, a, FontWeight.Normal))
-                        Text("on phone", style = sans(11, MUTED))
+                        Text(compact(n.phoneMs), style = mono(18, FG, FontWeight.Normal))
+                        Text("ON PHONE · ${(share * 100).toInt()}%", style = mono(8, a))
                     }
                 }
             }
@@ -276,6 +320,7 @@ class FriendsWidgetReceiver : GlanceAppWidgetReceiver() {
 object Widgets {
     /** Redraw every placed widget. Cheap when none are placed. */
     suspend fun refresh(context: Context) {
+        runCatching { OneWidget().updateAll(context) }
         runCatching { RingWidget().updateAll(context) }
         runCatching { TodayWidget().updateAll(context) }
         runCatching { TopAppsWidget().updateAll(context) }
