@@ -226,7 +226,7 @@ class TodayWidget : GlanceAppWidget() {
 /** Tight hours and minutes for narrow widget columns: "12h 54", "48m". */
 private fun compact(ms: Long): String {
     val min = ms / 60_000
-    return if (min < 60) "${min}m" else "${min / 60}h%02d".format(min % 60)
+    return if (min < 60) "${min}m" else "${min / 60}h\u2009%02d".format(min % 60)
 }
 
 @Composable
