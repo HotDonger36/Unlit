@@ -463,8 +463,8 @@ private fun TodayContent(c: Context, n: TodayNumbers, k: Look, clock: String) {
             Layout.SMALL -> Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (k.big) Text(compact(n.awayMs), style = k.num(16, p.accent), maxLines = 1)
                 else {
-                    Figure(k, compact(n.awayMs), "away", p.accent, 16, GlanceModifier.defaultWeight(), 8.dp)
-                    Figure(k, compact(n.phoneMs), "on phone", p.fg, 16)
+                    Figure(k, compact(n.awayMs), "away", p.accent, 15, GlanceModifier.defaultWeight(), 6.dp)
+                    Figure(k, compact(n.phoneMs), "on phone", p.fg, 15)
                 }
             }
             Layout.MEDIUM -> Column(GlanceModifier.fillMaxSize()) {
