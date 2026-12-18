@@ -464,7 +464,7 @@ private fun TodayContent(c: Context, n: TodayNumbers, k: Look, clock: String) {
                 if (k.big) Text(compact(n.awayMs), style = k.num(16, p.accent), maxLines = 1)
                 else {
                     Figure(k, compact(n.awayMs), "away", p.accent, 16, GlanceModifier.defaultWeight(), 8.dp)
-                    Figure(k, compact(n.phoneMs), "on phone", p.fg, 16, GlanceModifier.defaultWeight())
+                    Figure(k, compact(n.phoneMs), "on phone", p.fg, 16)
                 }
             }
             Layout.MEDIUM -> Column(GlanceModifier.fillMaxSize()) {
