@@ -23,7 +23,7 @@ object Fmt {
         if (m < 60) return "$m min"
         val h = m / 60
         val mm = m % 60
-        return "${h}h " + mm.toString().padStart(2, '0')
+        return "${h}h" + mm.toString().padStart(2, '0')
     }
 
     fun time(ms: Long): String = Instant.ofEpochMilli(ms).atZone(zone).format(time)
