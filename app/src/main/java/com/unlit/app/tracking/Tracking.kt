@@ -132,6 +132,7 @@ class PreciseTrackingService : Service() {
                 Intent.ACTION_BATTERY_CHANGED -> BatterySampler.fromIntent(i)
                 else -> BatterySampler.read(c)
             }?.let { TrackerApp.instance.repo.db.addBattery(it) }
+            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_SCREEN_OFF) com.unlit.app.widget.ScreenWatch.onScreen(c)
         }
     }
 

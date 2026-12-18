@@ -9,4 +9,8 @@
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:configure="com.unlit.app.widget.WidgetStyleActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

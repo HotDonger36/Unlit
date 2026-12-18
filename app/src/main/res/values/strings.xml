@@ -5,4 +5,5 @@
     <string name="widget_top_apps_description">Your top 3 apps today</string>
     <string name="widget_friends_description">Friends leaderboard for today</string>
     <string name="widget_one_description">Time on your phone today</string>
+    <string name="widget_night_description">Your last sleep without the phone</string>
 </resources>

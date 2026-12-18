@@ -22,6 +22,7 @@ class TrackerApp : Application() {
         nm.createNotificationChannel(NotificationChannel(CH_REPORT, "Night report", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_TRACKING, "Battery tracking", NotificationManager.IMPORTANCE_MIN))
         Scheduler.ensure(this)
+        com.unlit.app.widget.ScreenWatch.register(this)
     }
 
     companion object {

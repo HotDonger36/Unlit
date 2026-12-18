@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     BatterySampler.record(this@MainActivity)
                     refresh++
-                    lifecycleScope.launch(Dispatchers.IO) { Widgets.refresh(this@MainActivity) }
+                    lifecycleScope.launch(Dispatchers.IO) { Widgets.refresh(this@MainActivity); runCatching { Widgets.publishPreviews(this@MainActivity) } }
                 }
                 Box(Modifier.fillMaxSize().background(T.p.bg)) {
                     if (!prefs.onboarded) OnboardingScreen(refresh) { refresh++ }
